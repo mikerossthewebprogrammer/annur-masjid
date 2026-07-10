@@ -1,5 +1,7 @@
 import express from 'express'
 import cors from 'cors'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
 import { db } from './db.js'
 import {
   hashPassword,
@@ -8,6 +10,9 @@ import {
   requireAuth,
   requireAdmin,
 } from './auth.js'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const DIST_DIR = join(__dirname, '..', 'dist')
 
 const app = express()
 app.use(cors())
@@ -174,6 +179,10 @@ function validateTxn(b) {
   if (!(Number(b.amount) > 0)) return 'সঠিক পরিমাণ দিন'
   return null
 }
+
+// ---------- Static frontend (built via `vite build` into ../dist) ----------
+app.use(express.static(DIST_DIR))
+app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(join(DIST_DIR, 'index.html')))
 
 const PORT = process.env.PORT || 3001
 app.listen(PORT, () => console.log(`API listening on http://localhost:${PORT}`))

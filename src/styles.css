@@ -243,7 +243,7 @@ button { font-family: inherit; }
 .stat-trio { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; margin-top: 11px; }
 .accounts-grid { display: block; }
 .activities-grid { display: flex; flex-direction: column; gap: 11px; }
-.donate-cols { display: flex; flex-direction: column; gap: 12px; }
+.donate-cols { display: flex; flex-direction: column; gap: 12px; max-width: 560px; margin: 0 auto; }
 .amounts-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; margin-bottom: 16px; }
 .hero { padding: 26px 18px 22px; }
 .hero-name { font-size: 22px; }
@@ -543,7 +543,7 @@ button { font-family: inherit; }
   .stat-trio { flex: none; width: 420px; margin-top: 0; }
   .accounts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 40px; align-items: start; }
   .activities-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  .donate-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .donate-cols { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
   .amounts-grid { grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 18px; }
   .hero { padding: 56px 40px 48px; }
   .hero-name { font-size: 40px; }

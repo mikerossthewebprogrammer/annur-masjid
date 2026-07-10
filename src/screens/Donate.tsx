@@ -5,7 +5,6 @@ import { amountPresets } from '../data/content'
 
 export function Donate() {
   const [amount, setAmount] = useState<string>('৳১,০০০')
-  const [bankCopied, setBankCopied] = useState(false)
   const [bkashCopied, setBkashCopied] = useState(false)
 
   function copy(text: string, set: (v: boolean) => void) {
@@ -76,64 +75,6 @@ export function Donate() {
         </div>
 
         <div className="donate-cols">
-          {/* Bank */}
-          <div
-            style={{
-              background: C.card,
-              border: '1px solid rgba(184,145,46,.28)',
-              borderRadius: 14,
-              overflow: 'hidden',
-              boxShadow: '0 6px 18px rgba(15,92,74,.06)',
-            }}
-          >
-            <div
-              style={{
-                background: C.green,
-                color: C.goldSoft,
-                padding: '12px 15px',
-                fontWeight: 700,
-                fontSize: 13,
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}
-            >
-              {T.bankTransfer} <span style={{ fontFamily: F.arabic }}>{T.bankAr}</span>
-            </div>
-            <div style={{ padding: '13px 15px', fontSize: 13, lineHeight: 1.9, color: C.ink2 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-                <span style={{ color: C.muted }}>{T.accountName}</span>
-                <strong style={{ textAlign: 'right' }}>{T.accountNameValue}</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                <span style={{ color: C.muted }}>{T.accountNo}</span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <strong>১২৩৪ ৫৬৭৮ ৯০১২</strong>
-                  <button
-                    onClick={() => copy('123456789012', setBankCopied)}
-                    style={{
-                      background: 'rgba(15,92,74,.09)',
-                      border: 'none',
-                      borderRadius: 7,
-                      padding: '4px 9px',
-                      fontSize: 10.5,
-                      fontWeight: 700,
-                      color: C.green,
-                      cursor: 'pointer',
-                      fontFamily: F.ui,
-                    }}
-                  >
-                    {bankCopied ? T.copied : T.copy}
-                  </button>
-                </span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-                <span style={{ color: C.muted }}>{T.bankBranch}</span>
-                <strong style={{ textAlign: 'right' }}>{T.bankBranchValue}</strong>
-              </div>
-            </div>
-          </div>
-
           {/* bKash */}
           <div
             style={{
@@ -161,10 +102,10 @@ export function Donate() {
             <div style={{ padding: 15, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <div>
                 <div style={{ fontSize: 11, color: C.muted }}>{T.bkashNumber}</div>
-                <div style={{ fontWeight: 800, fontSize: 20, color: C.ink }}>০১৭১১-০০০০০০</div>
+                <div style={{ fontWeight: 800, fontSize: 20, color: C.ink }}>০১৩১৮৪২০৭৯৯</div>
               </div>
               <button
-                onClick={() => copy('01711000000', setBkashCopied)}
+                onClick={() => copy('01318420799', setBkashCopied)}
                 style={{
                   background: C.bkash,
                   color: '#fff',

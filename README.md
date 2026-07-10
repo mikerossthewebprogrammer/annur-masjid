@@ -28,7 +28,7 @@ must set `DB_PATH` to a persistent mounted path (see [Production data safety](#p
 - **হোম (Home)** — Bismillah hero, prayer times, management committee, guidelines, contact.
 - **কার্যক্রম (Activities)** — regular programs + featured expansion project.
 - **হিসাব (Accounts)** — the accounting system (see below).
-- **দান (Donate)** — amount presets, bank + bKash details with copy.
+- **দান করুন (Donate)** — amount presets and bKash details with copy.
 
 Responsive: single-column phone frame with a bottom tab bar below `860px`; full-width
 multi-column layout with a top nav above it (pure CSS `@media`, see `src/styles.css`).

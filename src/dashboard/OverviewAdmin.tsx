@@ -100,7 +100,7 @@ export function OverviewAdmin({ onOpenTransactions, onOpenFamilies }: { onOpenTr
       ) : data ? (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(165px,1fr))', gap: 11, margin: error ? '14px 0 20px' : '0 0 20px' }}>
-            <Kpi label="বর্তমান স্থিতি" value={`${data.currentBalance < 0 ? '− ' : ''}${formatTk(data.currentBalance)}`} tone={data.currentBalance >= 0 ? C.green : C.danger} />
+            <Kpi label="বর্তমান ব্যালেন্স" value={`${data.currentBalance < 0 ? '− ' : ''}${formatTk(data.currentBalance)}`} tone={data.currentBalance >= 0 ? C.green : C.danger} />
             <Kpi label={`${formatMonthBn(month)} মোট নগদ আয়`} value={formatTk(data.monthIncome)} tone={C.green} />
             <Kpi label={`${formatMonthBn(month)} ব্যয়`} value={formatTk(data.monthExpense)} tone={C.danger} />
             <Kpi label={`${formatMonthBn(month)} পারিবারিক চাঁদা নগদ`} value={formatTk(data.monthFamilyContributions)} tone={C.green} />

@@ -1,0 +1,139 @@
+/* SolaimanLipi — the Bangla face used by pathao.com/bn, self-hosted. */
+@font-face {
+  font-family: 'SolaimanLipi';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/SolaimanLipi.woff') format('woff');
+}
+@font-face {
+  font-family: 'SolaimanLipi';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/SolaimanLipi-Bold.woff') format('woff');
+}
+
+:root {
+  --green-deep: #0a4034;
+  --green: #0f5c4a;
+  --gold: #c9a227;
+  --gold-soft: #e8cf82;
+  --cream: #f6f0e2;
+  --card: #fffdf6;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: 'SolaimanLipi', 'Hind Siliguri', system-ui, sans-serif;
+  color: #26271f;
+  background: #f6f0e2;
+}
+
+a { color: #0f5c4a; text-decoration: none; }
+a:hover { color: #b8912e; }
+
+button { font-family: inherit; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- App shell ---------- */
+/* Mobile-first: narrow phone frame, bottom tab bar. */
+.shell {
+  max-width: 468px;
+  margin: 0 auto;
+  min-height: 100vh;
+  background: var(--cream);
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 15px;
+}
+
+/* Elements that only exist in one mode. */
+.desktop-only { display: none; }
+.mobile-only { display: flex; }
+
+/* Layout containers whose columns change at the wide breakpoint. */
+.home-grid { display: block; padding: 0 15px; }
+.members-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.screen-pad { padding: 18px 15px 30px; }
+.donate-pad { padding: 18px 15px 30px; }
+.balance-row { display: block; }
+.stat-trio { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; margin-top: 11px; }
+.accounts-grid { display: block; }
+.activities-grid { display: flex; flex-direction: column; gap: 11px; }
+.donate-cols { display: flex; flex-direction: column; gap: 12px; }
+.amounts-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; margin-bottom: 16px; }
+.hero { padding: 26px 18px 22px; }
+.hero-name { font-size: 22px; }
+.section-title { font-size: 19px; }
+
+/* ---------- Wide (desktop / tablet landscape) ---------- */
+@media (min-width: 860px) {
+  .shell {
+    max-width: none;
+    width: 100%;
+    box-shadow: none;
+  }
+  .header-inner {
+    gap: 16px;
+    padding: 12px 40px;
+    max-width: 1200px;
+    margin: 0 auto;
+    width: 100%;
+  }
+  .desktop-only { display: flex; }
+  .mobile-only { display: none !important; }
+
+  .home-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 40px;
+    max-width: 1160px;
+    margin: 0 auto;
+    width: 100%;
+    padding: 26px 40px 40px;
+    align-items: start;
+  }
+  .members-grid { grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .screen-pad { max-width: 1160px; margin: 0 auto; width: 100%; padding: 34px 40px 52px; }
+  .donate-pad { max-width: 880px; margin: 0 auto; width: 100%; padding: 34px 40px 52px; }
+  .balance-row { display: flex; gap: 16px; align-items: stretch; }
+  .stat-trio { flex: none; width: 420px; margin-top: 0; }
+  .accounts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 40px; align-items: start; }
+  .activities-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .donate-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .amounts-grid { grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 18px; }
+  .hero { padding: 56px 40px 48px; }
+  .hero-name { font-size: 40px; }
+  .section-title { font-size: 21px; }
+}
+
+/* Filter panel controls */
+.filter-input,
+.filter-select {
+  width: 100%;
+  font-family: 'SolaimanLipi', 'Hind Siliguri', system-ui, sans-serif;
+  font-size: 14px;
+  color: #26271f;
+  background: #fffdf6;
+  border: 1.5px solid rgba(184, 145, 46, 0.4);
+  border-radius: 10px;
+  padding: 9px 11px;
+  outline: none;
+}
+.filter-input:focus,
+.filter-select:focus { border-color: var(--green); }

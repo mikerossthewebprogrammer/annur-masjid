@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="03af2dd7-f747-40eb-8549-b711e0329630"></script>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<style>/* arabic */
+@font-face {
+  font-family: 'Amiri';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("4e1b7229-f8a0-451f-bfca-94692b916c40") format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC4, U+10EFC-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Amiri';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fce9caa3-0b40-4150-b5eb-e3cd09f9efab") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Amiri';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("b6f49b61-594f-4b37-b2ed-4e166c9cc3ce") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* arabic */
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("a7a68c36-d63f-4c0c-a6a5-45b18eb4fa2a") format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC4, U+10EFC-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("01743305-e1f7-492d-ba5a-82bdd0440956") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("93268a8a-5dc4-4454-b19f-247b421126c9") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* arabic */
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fa9c90b5-6012-4804-ac09-2a0b37dea3d4") format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC4, U+10EFC-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("74d2270e-e6f0-4713-8525-89d8edb5aa36") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("bdfc42f4-6b04-4b58-bd61-b9c096b9db79") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("0a1cf477-5eea-45de-a272-d91ab708b95f") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("687a5a64-104f-43fb-8bf2-4be228ea792b") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("c53846ff-637a-4502-ab3f-0aa0366ee21d") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("aa40829b-0d98-4695-ac5f-41370ce237d7") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("e327a262-3644-47cb-8f03-6dbd10fcdba7") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("0a1cf477-5eea-45de-a272-d91ab708b95f") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("687a5a64-104f-43fb-8bf2-4be228ea792b") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("c53846ff-637a-4502-ab3f-0aa0366ee21d") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("aa40829b-0d98-4695-ac5f-41370ce237d7") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("e327a262-3644-47cb-8f03-6dbd10fcdba7") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("0a1cf477-5eea-45de-a272-d91ab708b95f") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("687a5a64-104f-43fb-8bf2-4be228ea792b") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("c53846ff-637a-4502-ab3f-0aa0366ee21d") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("aa40829b-0d98-4695-ac5f-41370ce237d7") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("e327a262-3644-47cb-8f03-6dbd10fcdba7") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("0a1cf477-5eea-45de-a272-d91ab708b95f") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("687a5a64-104f-43fb-8bf2-4be228ea792b") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("c53846ff-637a-4502-ab3f-0aa0366ee21d") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("aa40829b-0d98-4695-ac5f-41370ce237d7") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("e327a262-3644-47cb-8f03-6dbd10fcdba7") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("0a1cf477-5eea-45de-a272-d91ab708b95f") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("687a5a64-104f-43fb-8bf2-4be228ea792b") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("c53846ff-637a-4502-ab3f-0aa0366ee21d") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("aa40829b-0d98-4695-ac5f-41370ce237d7") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Mulish';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("e327a262-3644-47cb-8f03-6dbd10fcdba7") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* arabic */
+@font-face {
+  font-family: 'Scheherazade New';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("8f3ecbac-a664-4e0d-8bf4-db8d4ed642f3") format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC4, U+10EFC-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Scheherazade New';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("a340c120-2319-461d-bd63-f2236430d7b2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Scheherazade New';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("0d6d44f3-8aba-446e-9207-079a658bbb96") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* arabic */
+@font-face {
+  font-family: 'Scheherazade New';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("00e4ada3-e222-4d5e-ada5-fe5405a63722") format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC4, U+10EFC-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Scheherazade New';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("d3a47382-64e9-4a2e-89a4-67287158f375") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Scheherazade New';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("c5e28d50-2bdb-4d7c-9e58-6560922579d6") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Mulish',system-ui,sans-serif;color:#26271f;background:#f6f0e2}
+  a{color:#0f5c4a;text-decoration:none}
+  a:hover{color:#b8912e}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+</style>
+</helmet>
+<div style="{{ shellSty }}">
+
+  <!-- HEADER -->
+  <header style="position:sticky;top:0;z-index:40;color:#f6f0e2;border-bottom:2px solid #c9a227;background:#0a4034;background-image:linear-gradient(180deg,#0f5c4a,#0a4034),linear-gradient(45deg,rgba(201,162,39,.10) 25%,transparent 25%,transparent 75%,rgba(201,162,39,.10) 75%);background-size:auto,22px 22px">
+    <div style="{{ headerInnerSty }}">
+      <span style="width:30px;height:30px;border-radius:50%;box-shadow:inset -9px 3px 0 0 #c9a227;flex:none"></span>
+      <div style="flex:1;min-width:0;line-height:1.1">
+        <div style="font-family:'Scheherazade New',serif;font-size:15px;color:#e8cf82;direction:rtl">مسجد النور</div>
+        <div style="font-family:'Amiri',serif;font-size:15px;font-weight:700;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Sunargaw An-Nur Jame Masjid</div>
+      </div>
+      <sc-if value="{{ wide }}" hint-placeholder-val="{{ false }}">
+        <nav style="display:flex;align-items:center;gap:4px">
+          <sc-for list="{{ navLinks }}" as="l" hint-placeholder-count="3">
+            <button onclick="{{ l.go }}" style="background:none;border:none;cursor:pointer;font-family:'Mulish',sans-serif;font-weight:700;font-size:14.5px;color:{{ l.color }};padding:9px 13px;border-bottom:2px solid {{ l.line }}">{{ l.label }}</button>
+          </sc-for>
+          <button onclick="{{ goDonate }}" style="margin-left:10px;background:#c9a227;color:#0a4034;border:none;border-radius:9px;padding:10px 20px;font-weight:800;font-size:14px;cursor:pointer;font-family:'Mulish',sans-serif">Donate</button>
+        </nav>
+      </sc-if>
+      <sc-if value="{{ narrow }}" hint-placeholder-val="{{ true }}">
+        <button onclick="{{ toggleMenu }}" aria-label="Menu" style="flex:none;width:38px;height:34px;border:1px solid rgba(232,207,130,.35);background:rgba(255,255,255,.06);border-radius:8px;color:#e8cf82;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;cursor:pointer">
+          <span style="width:16px;height:2px;background:#e8cf82;border-radius:2px"></span>
+          <span style="width:16px;height:2px;background:#e8cf82;border-radius:2px"></span>
+          <span style="width:16px;height:2px;background:#e8cf82;border-radius:2px"></span>
+        </button>
+      </sc-if>
+    </div>
+  </header>
+
+  <!-- MENU OVERLAY (mobile) -->
+  <sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}">
+    <div onclick="{{ closeMenu }}" style="position:fixed;inset:0;z-index:60;background:rgba(10,64,52,.55);backdrop-filter:blur(2px);display:flex;justify-content:flex-end">
+      <div style="width:100%;max-width:340px;background:#f6f0e2;height:100%;display:flex;flex-direction:column;animation:fadeUp .2s ease">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;background:#0f5c4a;color:#e8cf82;border-bottom:2px solid #c9a227">
+          <span style="font-family:'Amiri',serif;font-weight:700">Menu</span>
+          <button onclick="{{ closeMenu }}" style="background:none;border:none;color:#e8cf82;font-size:22px;cursor:pointer;line-height:1">×</button>
+        </div>
+        <sc-for list="{{ menuItems }}" as="m" hint-placeholder-count="6">
+          <button onclick="{{ m.go }}" style="display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid rgba(15,92,74,.12);padding:16px 18px;cursor:pointer;font-family:'Mulish',sans-serif">
+            <span style="font-size:16px;font-weight:600;color:#26271f">{{ m.label }}</span>
+            <span style="font-family:'Amiri',serif;color:#b8912e;font-size:15px">{{ m.ar }}</span>
+          </button>
+        </sc-for>
+        <div style="margin-top:auto;padding:18px;text-align:center;font-family:'Scheherazade New',serif;color:#0f5c4a;font-size:18px;direction:rtl">السلام عليكم ورحمة الله</div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- MAIN -->
+  <main style="flex:1">
+
+    <!-- ============ HOME ============ -->
+    <sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+    <div style="animation:fadeUp .25s ease">
+      <!-- Hero / Bismillah -->
+      <section style="{{ heroSty }}">
+        <div style="margin:0 auto;max-width:320px;border:1.5px solid rgba(232,207,130,.5);border-radius:46% 46% 10px 10px/78% 78% 10px 10px;padding:22px 20px 18px;background:rgba(0,0,0,.12)">
+          <div style="font-family:'Scheherazade New',serif;font-size:29px;line-height:1.7;color:#e8cf82;direction:rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+          <div style="font-size:11.5px;color:rgba(246,240,226,.8);margin-top:8px;font-style:italic">In the name of Allah, the Most Gracious, the Most Merciful</div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:9px;margin:18px 0 10px">
+          <span style="height:1px;width:44px;background:rgba(232,207,130,.6)"></span>
+          <span style="width:8px;height:8px;background:#c9a227;transform:rotate(45deg)"></span>
+          <span style="height:1px;width:44px;background:rgba(232,207,130,.6)"></span>
+        </div>
+        <div style="{{ heroNameSty }}">Sunargaw An-Nur Jame Masjid</div>
+        <div style="font-size:13px;color:rgba(246,240,226,.72);margin:10px auto 0;line-height:1.6;max-width:520px">A house of Allah and a home for our community — a place of prayer, learning, and unity in Sunargaw.</div>
+      </section>
+
+      <div style="{{ homeGridSty }}">
+      <!-- Prayer times -->
+      <section style="padding:20px 4px 6px">
+        <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px">
+          <div>
+            <div style="font-family:'Amiri',serif;font-size:19px;font-weight:700;color:#0f5c4a">Prayer Times</div>
+            <div style="font-size:11px;color:#8a8c7c">Today · Sunargaw</div>
+          </div>
+          <span style="font-family:'Scheherazade New',serif;color:#b8912e;font-size:19px">الصلاة</span>
+        </div>
+        <div style="background:#fffdf6;border:1px solid rgba(184,145,46,.3);border-radius:14px;overflow:hidden;box-shadow:0 6px 18px rgba(15,92,74,.08)">
+          <sc-for list="{{ prayers }}" as="p" hint-placeholder-count="5">
+            <div style="display:flex;align-items:center;gap:12px;padding:12px 15px;border-bottom:1px solid rgba(15,92,74,.09);background:{{ p.bg }}">
+              <span style="width:8px;height:8px;border-radius:50%;background:{{ p.dot }};flex:none"></span>
+              <div style="flex:1">
+                <div style="font-weight:700;font-size:14.5px;color:{{ p.ink }}">{{ p.name }}</div>
+                <div style="font-size:11px;color:#9a9c8c">{{ p.note }}</div>
+              </div>
+              <span style="font-family:'Amiri',serif;color:#b8912e;font-size:15px">{{ p.ar }}</span>
+              <div style="width:78px;text-align:right;font-weight:800;font-size:14.5px;color:{{ p.ink }};font-variant-numeric:tabular-nums">{{ p.time }}</div>
+            </div>
+          </sc-for>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 15px;background:#0f5c4a;color:#e8cf82">
+            <span style="font-weight:700;font-size:13px">Jumu'ah Khutbah</span>
+            <span style="font-weight:800;font-size:14px">1:15 PM</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Leadership -->
+      <section style="padding:20px 4px 6px">
+        <div style="text-align:center;margin-bottom:14px">
+          <div style="font-family:'Scheherazade New',serif;color:#b8912e;font-size:17px">إدارة المسجد</div>
+          <div style="font-family:'Amiri',serif;font-size:19px;font-weight:700;color:#0f5c4a">Management Committee</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:11px">
+          <div style="background:linear-gradient(180deg,#0f5c4a,#0a4034);color:#f6f0e2;border-radius:14px;padding:16px 13px;text-align:center;border:1px solid #c9a227">
+            <div style="width:52px;height:52px;border-radius:50%;margin:0 auto 9px;background:rgba(232,207,130,.15);border:1.5px solid #c9a227;display:flex;align-items:center;justify-content:center;font-family:'Amiri',serif;font-size:21px;color:#e8cf82">ر</div>
+            <div style="font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:#e8cf82">President</div>
+            <div style="font-weight:700;font-size:14px;margin-top:2px">Name to be added</div>
+          </div>
+          <div style="background:linear-gradient(180deg,#0f5c4a,#0a4034);color:#f6f0e2;border-radius:14px;padding:16px 13px;text-align:center;border:1px solid #c9a227">
+            <div style="width:52px;height:52px;border-radius:50%;margin:0 auto 9px;background:rgba(232,207,130,.15);border:1.5px solid #c9a227;display:flex;align-items:center;justify-content:center;font-family:'Amiri',serif;font-size:21px;color:#e8cf82">ك</div>
+            <div style="font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:#e8cf82">Secretary</div>
+            <div style="font-weight:700;font-size:14px;margin-top:2px">Name to be added</div>
+          </div>
+        </div>
+        <div style="{{ membersGridSty }}">
+          <sc-for list="{{ members }}" as="mem" hint-placeholder-count="6">
+            <div style="background:#fffdf6;border:1px solid rgba(184,145,46,.28);border-radius:11px;padding:11px 12px;display:flex;align-items:center;gap:10px">
+              <div style="width:34px;height:34px;border-radius:50%;flex:none;background:rgba(15,92,74,.09);display:flex;align-items:center;justify-content:center;font-family:'Amiri',serif;color:#0f5c4a;font-size:15px">{{ mem.ar }}</div>
+              <div style="min-width:0">
+                <div style="font-size:12px;font-weight:700;color:#26271f;line-height:1.15">{{ mem.role }}</div>
+                <div style="font-size:11px;color:#9a9c8c">{{ mem.name }}</div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <!-- Guidelines -->
+      <section style="padding:20px 4px 6px">
+        <div style="text-align:center;margin-bottom:14px">
+          <div style="font-family:'Scheherazade New',serif;color:#b8912e;font-size:17px">آداب المسجد</div>
+          <div style="font-family:'Amiri',serif;font-size:19px;font-weight:700;color:#0f5c4a">Guidelines &amp; Conduct</div>
+        </div>
+        <div style="background:#fffdf6;border:1px solid rgba(184,145,46,.28);border-radius:14px;padding:6px 0;box-shadow:0 6px 18px rgba(15,92,74,.06)">
+          <sc-for list="{{ guidelines }}" as="g" hint-placeholder-count="6">
+            <div style="display:flex;gap:12px;padding:12px 15px;border-bottom:1px solid rgba(15,92,74,.08)">
+              <span style="flex:none;width:24px;height:24px;border-radius:50%;background:rgba(184,145,46,.16);color:#8a6a12;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center">{{ g.n }}</span>
+              <span style="font-size:13px;line-height:1.5;color:#3a3c30">{{ g.text }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <!-- Contact -->
+      <section style="padding:20px 4px 30px">
+        <div style="text-align:center;margin-bottom:14px">
+          <div style="font-family:'Scheherazade New',serif;color:#b8912e;font-size:17px">تواصل معنا</div>
+          <div style="font-family:'Amiri',serif;font-size:19px;font-weight:700;color:#0f5c4a">Visit &amp; Contact</div>
+        </div>
+        <div style="background:#fffdf6;border:1px solid rgba(184,145,46,.28);border-radius:14px;overflow:hidden;box-shadow:0 6px 18px rgba(15,92,74,.06)">
+          <div style="height:130px;background:#0a4034;background-image:linear-gradient(45deg,rgba(201,162,39,.14) 25%,transparent 25%,transparent 75%,rgba(201,162,39,.14) 75%);background-size:22px 22px;display:flex;align-items:center;justify-content:center;color:rgba(232,207,130,.85);font-family:ui-monospace,monospace;font-size:11px;letter-spacing:.5px">[ map / location placeholder ]</div>
+          <div style="padding:14px 16px;font-size:13px;line-height:1.8;color:#3a3c30">
+            <div><strong style="color:#0f5c4a">Address:</strong> Sunargaw, Bangladesh</div>
+            <div><strong style="color:#0f5c4a">Phone:</strong> +880 1XXX-XXXXXX</div>
+            <div><strong style="color:#0f5c4a">Email:</strong> annur.masjid@example.com</div>
+          </div>
+        </div>
+        <div style="text-align:center;margin-top:18px;font-family:'Scheherazade New',serif;color:#0f5c4a;font-size:19px;direction:rtl">بارك الله فيكم</div>
+        <div style="text-align:center;font-size:11px;color:#9a9c8c;font-style:italic">May Allah bless you</div>
+      </section>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- ============ ACCOUNTS ============ -->
+    <sc-if value="{{ isAccounts }}" hint-placeholder-val="{{ false }}">
+    <div style="animation:fadeUp .25s ease">
+    <div style="{{ screenPad }}">
+      <div style="text-align:center;margin-bottom:16px">
+        <div style="font-family:'Scheherazade New',serif;color:#b8912e;font-size:17px">حسابات المسجد</div>
+        <div style="font-family:'Amiri',serif;font-size:23px;font-weight:700;color:#0f5c4a">Masjid Accounts</div>
+        <div style="font-size:11px;color:#8a8c7c">Full transparency · updated July 2026</div>
+      </div>
+
+      <div style="{{ balanceRowSty }}">
+        <div style="flex:1;background:linear-gradient(150deg,#0f5c4a,#0a4034);color:#f6f0e2;border:1px solid #c9a227;border-radius:16px;padding:22px 18px;text-align:center;box-shadow:0 10px 26px rgba(15,92,74,.22);background-image:linear-gradient(150deg,#0f5c4a,#0a4034),linear-gradient(45deg,rgba(201,162,39,.09) 25%,transparent 25%,transparent 75%,rgba(201,162,39,.09) 75%);background-size:auto,20px 20px">
+          <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#e8cf82">Current Balance</div>
+          <div style="font-family:'Amiri',serif;font-size:38px;font-weight:700;margin-top:4px">৳1,84,600</div>
+          <div style="font-size:11px;color:rgba(246,240,226,.7);margin-top:2px">All funds held in masjid account</div>
+        </div>
+        <div style="{{ statTrioSty }}">
+          <div style="background:#fffdf6;border:1px solid rgba(184,145,46,.28);border-radius:12px;padding:14px 8px;text-align:center">
+            <div style="font-size:9.5px;letter-spacing:.4px;text-transform:uppercase;color:#8a8c7c">Donations</div>
+            <div style="font-weight:800;font-size:16px;color:#0f5c4a;margin-top:3px">৳92,450</div>
+            <div style="font-size:9.5px;color:#9a9c8c">this month</div>
+          </div>
+          <div style="background:#fffdf6;border:1px solid rgba(184,145,46,.28);border-radius:12px;padding:14px 8px;text-align:center">
+            <div style="font-size:9.5px;letter-spacing:.4px;text-transform:uppercase;color:#8a8c7c">Expenses</div>
+            <div style="font-weight:800;font-size:16px;color:#a4442e;margin-top:3px">৳19,550</div>
+            <div style="font-size:9.5px;color:#9a9c8c">this month</div>
+          </div>
+          <div style="background:#fffdf6;border:1px solid rgba(184,145,46,.28);border-radius:12px;padding:14px 8px;text-align:center">
+            <div style="font-size:9.5px;letter-spacing:.4px;text-transform:uppercase;color:#8a8c7c">Loan Due</div>
+            <div style="font-weight:800;font-size:16px;color:#8a6a12;margin-top:3px">৳40,000</div>
+            <div style="font-size:9.5px;color:#9a9c8c">construction</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="{{ accountsGridSty }}">
+        <div>
+          <div style="display:flex;align-items:baseline;justify-content:space-between;margin:22px 2px 10px">
+            <div style="font-family:'Amiri',serif;font-size:18px;font-weight:700;color:#0f5c4a">Transaction History</div>
+            <span style="font-size:11px;color:#8a8c7c">Income &amp; Expenses</span>
+          </div>
+          <div style="background:#fffdf6;border:1px solid rgba(184,145,46,.28);border-radius:14px;overflow:hidden;box-shadow:0 6px 18px rgba(15,92,74,.06)">
+            <sc-for list="{{ transactions }}" as="t" hint-placeholder-count="7">
+              <div style="display:flex;align-items:center;gap:11px;padding:12px 14px;border-bottom:1px solid rgba(15,92,74,.08)">
+                <span style="flex:none;width:32px;height:32px;border-radius:9px;background:{{ t.bg }};color:{{ t.fg }};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px">{{ t.sign }}</span>
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:13px;font-weight:700;color:#26271f;line-height:1.2">{{ t.desc }}</div>
+                  <div style="font-size:11px;color:#9a9c8c">{{ t.date }} · {{ t.by }}</div>
+                </div>
+                <div style="font-weight:800;font-size:13.5px;color:{{ t.fg }};font-variant-numeric:tabular-nums">{{ t.amount }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex;align-items:baseline;justify-content:space-between;margin:22px 2px 10px">
+            <div style="font-family:'Amiri',serif;font-size:18px;font-weight:700;color:#0f5c4a">Who Donated What</div>
+            <span style="font-family:'Scheherazade New',serif;color:#b8912e;font-size:16px">المتبرعون</span>
+          </div>
+          <div style="background:#fffdf6;border:1px solid rgba(184,145,46,.28);border-radius:14px;overflow:hidden;box-shadow:0 6px 18px rgba(15,92,74,.06)">
+            <sc-for list="{{ donors }}" as="d" hint-placeholder-count="5">
+              <div style="display:flex;align-items:center;gap:11px;padding:12px 14px;border-bottom:1px solid rgba(15,92,74,.08)">
+                <span style="flex:none;width:32px;height:32px;border-radius:50%;background:rgba(15,92,74,.09);color:#0f5c4a;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">{{ d.initial }}</span>
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:13px;font-weight:700;color:#26271f">{{ d.name }}</div>
+                  <div style="font-size:11px;color:#9a9c8c">{{ d.purpose }}</div>
+                </div>
+                <div style="font-weight:800;font-size:13.5px;color:#0f5c4a;font-variant-numeric:tabular-nums">{{ d.amount }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+
+      <p style="font-size:11px;line-height:1.6;color:#8a8c7c;text-align:center;margin:18px auto 0;max-width:560px;font-style:italic">Accounts are reviewed monthly by the committee and open to any community member on request.</p>
+    </div>
+    </div>
+    </sc-if>
+
+    <!-- ============ ACTIVITIES ============ -->
+    <sc-if value="{{ isActivities }}" hint-placeholder-val="{{ false }}">
+    <div style="animation:fadeUp .25s ease">
+    <div style="{{ screenPad }}">
+      <div style="text-align:center;margin-bottom:16px">
+        <div style="font-family:'Scheherazade New',serif;color:#b8912e;font-size:17px">أنشطة المسجد</div>
+        <div style="font-family:'Amiri',serif;font-size:23px;font-weight:700;color:#0f5c4a">Activities &amp; Events</div>
+      </div>
+      <div style="font-family:'Amiri',serif;font-size:16px;font-weight:700;color:#0f5c4a;margin:0 2px 10px">Regular Programs</div>
+      <div style="{{ activitiesGridSty }}">
+        <sc-for list="{{ activities }}" as="a" hint-placeholder-count="4">
+          <div style="background:#fffdf6;border:1px solid rgba(184,145,46,.28);border-radius:14px;overflow:hidden;box-shadow:0 6px 18px rgba(15,92,74,.06)">
+            <div style="display:flex;height:100%">
+              <div style="flex:none;width:66px;background:linear-gradient(180deg,#0f5c4a,#0a4034);color:#e8cf82;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 6px;text-align:center">
+                <div style="font-family:'Amiri',serif;font-size:18px;font-weight:700;line-height:1">{{ a.day }}</div>
+                <div style="font-size:9px;letter-spacing:.5px;text-transform:uppercase;margin-top:3px">{{ a.when }}</div>
+              </div>
+              <div style="flex:1;padding:12px 13px;min-width:0">
+                <div style="margin-bottom:4px">
+                  <span style="font-size:9px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#8a6a12;background:rgba(184,145,46,.16);padding:2px 7px;border-radius:20px">{{ a.tag }}</span>
+                </div>
+                <div style="font-weight:700;font-size:14.5px;color:#26271f;line-height:1.2">{{ a.title }}</div>
+                <div style="font-size:12px;color:#7a7c6f;line-height:1.5;margin-top:3px">{{ a.desc }}</div>
+              </div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="margin-top:18px;background:linear-gradient(150deg,#0f5c4a,#0a4034);border:1px solid #c9a227;border-radius:16px;padding:22px;color:#f6f0e2;text-align:center">
+        <span style="font-size:9px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#0a4034;background:#c9a227;padding:3px 9px;border-radius:20px">Ongoing Project</span>
+        <div style="font-family:'Amiri',serif;font-size:21px;font-weight:700;margin:9px 0 4px">Masjid Expansion — 2nd Floor</div>
+        <div style="font-size:12.5px;color:rgba(246,240,226,.78);line-height:1.55;max-width:560px;margin:0 auto">Help us build more space for growing Jumu'ah congregations, a women's prayer area, and a maktab classroom.</div>
+        <div style="margin:13px auto 0;max-width:560px;height:9px;border-radius:20px;background:rgba(0,0,0,.25);overflow:hidden">
+          <div style="width:62%;height:100%;background:linear-gradient(90deg,#c9a227,#e8cf82)"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;margin:6px auto 0;max-width:560px;color:rgba(246,240,226,.82)"><span>৳6,20,000 raised</span><span>Goal ৳10,00,000</span></div>
+        <button onclick="{{ goDonate }}" style="margin-top:14px;background:#c9a227;color:#0a4034;border:none;border-radius:10px;padding:11px 24px;font-weight:800;font-size:14px;cursor:pointer;font-family:'Mulish',sans-serif">Contribute Now</button>
+      </div>
+    </div>
+    </div>
+    </sc-if>
+
+    <!-- ============ DONATE ============ -->
+    <sc-if value="{{ isDonate }}" hint-placeholder-val="{{ false }}">
+    <div style="animation:fadeUp .25s ease">
+    <div style="{{ donatePad }}">
+      <div style="text-align:center;margin-bottom:8px">
+        <div style="font-family:'Scheherazade New',serif;color:#b8912e;font-size:17px">الصدقة والزكاة</div>
+        <div style="font-family:'Amiri',serif;font-size:23px;font-weight:700;color:#0f5c4a">Support the Masjid</div>
+      </div>
+      <div style="background:#fffdf6;border:1px solid rgba(184,145,46,.28);border-radius:14px;padding:16px;text-align:center;margin-bottom:18px">
+        <div style="font-family:'Scheherazade New',serif;font-size:19px;color:#0f5c4a;direction:rtl;line-height:1.6">مَّن ذَا الَّذِي يُقْرِضُ اللَّهَ قَرْضًا حَسَنًا</div>
+        <div style="font-size:11.5px;color:#7a7c6f;font-style:italic;margin-top:6px;line-height:1.5">"Who is it that will lend to Allah a goodly loan…" — Qur'an 2:245</div>
+      </div>
+
+      <div style="font-family:'Amiri',serif;font-size:16px;font-weight:700;color:#0f5c4a;margin:0 2px 9px">Choose an amount</div>
+      <div style="{{ amountsGridSty }}">
+        <sc-for list="{{ amounts }}" as="amt" hint-placeholder-count="6">
+          <button onclick="{{ amt.pick }}" style="background:{{ amt.bg }};color:{{ amt.fg }};border:1.5px solid {{ amt.bd }};border-radius:11px;padding:15px 4px;font-weight:800;font-size:15px;cursor:pointer;font-family:'Mulish',sans-serif">{{ amt.label }}</button>
+        </sc-for>
+      </div>
+
+      <div style="{{ donateColsSty }}">
+        <div style="background:#fffdf6;border:1px solid rgba(184,145,46,.28);border-radius:14px;overflow:hidden;box-shadow:0 6px 18px rgba(15,92,74,.06)">
+          <div style="background:#0f5c4a;color:#e8cf82;padding:12px 15px;font-weight:700;font-size:13px;display:flex;justify-content:space-between;align-items:center">Bank Transfer <span style="font-family:'Amiri',serif">بنك</span></div>
+          <div style="padding:13px 15px;font-size:13px;line-height:1.9;color:#3a3c30">
+            <div style="display:flex;justify-content:space-between;gap:10px"><span style="color:#8a8c7c">Account Name</span><strong style="text-align:right">Sunargaw An-Nur Jame Masjid</strong></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span style="color:#8a8c7c">Account No.</span><span style="display:flex;align-items:center;gap:8px"><strong style="font-variant-numeric:tabular-nums">1234 5678 9012</strong><button onclick="{{ copyBank }}" style="background:rgba(15,92,74,.09);border:none;border-radius:7px;padding:4px 9px;font-size:10.5px;font-weight:700;color:#0f5c4a;cursor:pointer">{{ bankCopyLabel }}</button></span></div>
+            <div style="display:flex;justify-content:space-between;gap:10px"><span style="color:#8a8c7c">Bank / Branch</span><strong style="text-align:right">Islami Bank · Sunargaw</strong></div>
+          </div>
+        </div>
+
+        <div style="background:#fffdf6;border:1px solid rgba(226,0,116,.3);border-radius:14px;overflow:hidden;box-shadow:0 6px 18px rgba(15,92,74,.06)">
+          <div style="background:#e2007a;color:#fff;padding:12px 15px;font-weight:800;font-size:13px;display:flex;justify-content:space-between;align-items:center">bKash <span style="font-weight:600;font-size:11px;opacity:.9">Send Money / Merchant</span></div>
+          <div style="padding:15px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+            <div>
+              <div style="font-size:11px;color:#8a8c7c">bKash Number</div>
+              <div style="font-weight:800;font-size:20px;color:#26271f;font-variant-numeric:tabular-nums">01711-000000</div>
+            </div>
+            <button onclick="{{ copyBkash }}" style="background:#e2007a;color:#fff;border:none;border-radius:9px;padding:11px 16px;font-weight:800;font-size:12px;cursor:pointer;font-family:'Mulish',sans-serif">{{ bkashCopyLabel }}</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align:center;margin-top:22px;font-family:'Scheherazade New',serif;color:#0f5c4a;font-size:20px;direction:rtl">جزاكم الله خيرًا</div>
+      <div style="text-align:center;font-size:11px;color:#9a9c8c;font-style:italic">May Allah reward you with goodness</div>
+    </div>
+    </div>
+    </sc-if>
+
+  </main>
+
+  <!-- BOTTOM NAV (mobile only) -->
+  <sc-if value="{{ narrow }}" hint-placeholder-val="{{ true }}">
+    <nav style="position:sticky;bottom:0;z-index:40;background:linear-gradient(180deg,#0f5c4a,#0a4034);border-top:2px solid #c9a227;display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))">
+      <sc-for list="{{ tabs }}" as="tab" hint-placeholder-count="4">
+        <button onclick="{{ tab.go }}" style="flex:1;background:none;border:none;cursor:pointer;padding:6px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:4px;font-family:'Mulish',sans-serif">
+          <span style="width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:{{ tab.bg }};color:{{ tab.iconFg }};font-weight:800;font-size:14px">{{ tab.icon }}</span>
+          <span style="font-size:10px;font-weight:700;color:{{ tab.fg }}">{{ tab.label }}</span>
+        </button>
+      </sc-for>
+    </nav>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:900}}">
+class Component extends DCLogic {
+  state = { screen: 'home', menuOpen: false, bankCopied: false, bkashCopied: false, amount: '৳1,000', vw: 0 };
+
+  componentDidMount() {
+    this._onResize = () => this.setState({ vw: window.innerWidth });
+    window.addEventListener('resize', this._onResize);
+    this.setState({ vw: window.innerWidth });
+  }
+  componentWillUnmount() {
+    if (this._onResize) window.removeEventListener('resize', this._onResize);
+  }
+
+  go(screen) {
+    this.setState({ screen, menuOpen: false });
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
+  }
+  copy(text, key) {
+    try { navigator.clipboard && navigator.clipboard.writeText(text); } catch (e) {}
+    this.setState({ [key]: true });
+    setTimeout(() => this.setState({ [key]: false }), 1600);
+  }
+
+  renderVals() {
+    const s = this.state.screen;
+    const gold = '#c9a227', green = '#0f5c4a', cream = '#f6f0e2';
+    const vw = this.state.vw || (typeof window !== 'undefined' ? window.innerWidth : 1200);
+    const wide = vw >= 860;
+    const narrow = !wide;
+
+    const prayers = [
+      { name: 'Fajr', ar: 'الفجر', time: '4:42 AM', note: 'Iqamah 5:05' },
+      { name: 'Dhuhr', ar: 'الظهر', time: '12:10 PM', note: 'Iqamah 12:30' },
+      { name: 'Asr', ar: 'العصر', time: '4:20 PM', note: 'Next prayer', next: true },
+      { name: 'Maghrib', ar: 'المغرب', time: '6:32 PM', note: 'At sunset' },
+      { name: 'Isha', ar: 'العشاء', time: '7:50 PM', note: 'Iqamah 8:10' },
+    ].map(p => ({
+      ...p,
+      bg: p.next ? 'rgba(184,145,46,.12)' : 'transparent',
+      dot: p.next ? gold : 'rgba(15,92,74,.25)',
+      ink: p.next ? '#8a6a12' : '#26271f',
+    }));
+
+    const members = [
+      { role: 'Vice President', name: 'To be added', ar: 'ن' },
+      { role: 'Treasurer', name: 'To be added', ar: 'خ' },
+      { role: 'Joint Secretary', name: 'To be added', ar: 'م' },
+      { role: 'Imam', name: 'To be added', ar: 'إ' },
+      { role: 'Muazzin', name: 'To be added', ar: 'ؤ' },
+      { role: 'Executive Member', name: 'To be added', ar: 'ع' },
+    ];
+
+    const guidelines = [
+      'Maintain silence, cleanliness and respect within the masjid at all times.',
+      'Perform wudu properly before entering the prayer hall.',
+      'Keep mobile phones on silent mode during salah and lectures.',
+      'Fill and straighten the first rows (saff) for the congregation.',
+      'Children are welcome; guardians ensure a calm environment during salah.',
+      'All funds are managed transparently and reported to the community monthly.',
+      'Committee decisions follow shura — mutual consultation among members.',
+    ].map((text, i) => ({ text, n: i + 1 }));
+
+    const transactions = [
+      { date: '08 Jul 2026', desc: "Jumu'ah collection", by: 'Congregation', amount: '+ ৳12,450', type: 'in' },
+      { date: '06 Jul 2026', desc: 'Electricity bill', by: 'Utility', amount: '− ৳3,200', type: 'out' },
+      { date: '05 Jul 2026', desc: 'Donation (bKash)', by: 'Md. Rahman', amount: '+ ৳5,000', type: 'in' },
+      { date: '03 Jul 2026', desc: 'Imam honorarium', by: 'Monthly salary', amount: '− ৳15,000', type: 'out' },
+      { date: '01 Jul 2026', desc: 'General donation', by: 'Anonymous', amount: '+ ৳25,000', type: 'in' },
+      { date: '28 Jun 2026', desc: 'Cleaning supplies', by: 'Maintenance', amount: '− ৳1,150', type: 'out' },
+      { date: '25 Jun 2026', desc: 'Construction fund', by: 'Br. Karim', amount: '+ ৳50,000', type: 'in' },
+    ].map(t => ({
+      ...t,
+      sign: t.type === 'in' ? '+' : '−',
+      bg: t.type === 'in' ? 'rgba(15,92,74,.12)' : 'rgba(164,68,46,.12)',
+      fg: t.type === 'in' ? '#0f5c4a' : '#a4442e',
+    }));
+
+    const donors = [
+      { name: 'Br. Karim', purpose: 'Construction fund', amount: '৳50,000' },
+      { name: 'Anonymous', purpose: 'General fund', amount: '৳25,000' },
+      { name: 'Community', purpose: "Jumu'ah collection", amount: '৳12,450' },
+      { name: 'Sunargaw Youth', purpose: 'Ramadan program', amount: '৳8,000' },
+      { name: 'Md. Rahman', purpose: 'Sadaqah', amount: '৳5,000' },
+    ].map(d => ({ ...d, initial: d.name.replace(/^(Br\.|Md\.)\s*/, '').charAt(0) }));
+
+    const activities = [
+      { day: 'Fri', when: 'Weekly', tag: 'Congregation', title: "Jumu'ah Khutbah & Salah", desc: 'Main weekly gathering with khutbah at 1:15 PM.' },
+      { day: 'Daily', when: 'After Fajr', tag: 'Taleem', title: 'Morning Taleem', desc: "Short daily lesson on Qur'an and Sunnah after Fajr." },
+      { day: 'Sat', when: 'Sat–Wed', tag: 'Education', title: "Children's Quran Maktab", desc: 'Quran recitation & Islamic studies for kids, 5:00 PM.' },
+      { day: '28', when: 'Monthly', tag: 'Lecture', title: 'Monthly Islamic Lecture', desc: 'Guest scholar on the last Friday of each month.' },
+    ];
+
+    const amounts = ['৳500', '৳1,000', '৳2,500', '৳5,000', '৳10,000', 'Other'].map(label => {
+      const active = label === this.state.amount;
+      return {
+        label,
+        pick: () => this.setState({ amount: label }),
+        bg: active ? green : '#fffdf6',
+        fg: active ? cream : '#0f5c4a',
+        bd: active ? green : 'rgba(184,145,46,.4)',
+      };
+    });
+
+    const menuItems = [
+      { label: 'Home', ar: 'الرئيسية', screen: 'home' },
+      { label: 'Prayer Times', ar: 'الصلاة', screen: 'home' },
+      { label: 'Activities & Events', ar: 'الأنشطة', screen: 'activities' },
+      { label: 'Accounts & Finances', ar: 'الحسابات', screen: 'accounts' },
+      { label: 'Donate', ar: 'الصدقة', screen: 'donate' },
+      { label: 'Management', ar: 'الإدارة', screen: 'home' },
+    ].map(m => ({ ...m, go: () => this.go(m.screen) }));
+
+    const navLinks = [
+      { label: 'Home', screen: 'home' },
+      { label: 'Activities', screen: 'activities' },
+      { label: 'Accounts', screen: 'accounts' },
+    ].map(l => {
+      const active = l.screen === s;
+      return {
+        label: l.label,
+        go: () => this.go(l.screen),
+        color: active ? '#e8cf82' : 'rgba(246,240,226,.82)',
+        line: active ? '#c9a227' : 'transparent',
+      };
+    });
+
+    const tabs = [
+      { label: 'Home', icon: '⌂', screen: 'home' },
+      { label: 'Activities', icon: '◷', screen: 'activities' },
+      { label: 'Accounts', icon: '৳', screen: 'accounts' },
+      { label: 'Donate', icon: '♥', screen: 'donate' },
+    ].map(t => {
+      const active = t.screen === s;
+      return {
+        label: t.label, icon: t.icon,
+        go: () => this.go(t.screen),
+        bg: active ? gold : 'transparent',
+        iconFg: active ? '#0a4034' : 'rgba(232,207,130,.6)',
+        fg: active ? '#e8cf82' : 'rgba(232,207,130,.6)',
+      };
+    });
+
+    // ---- Responsive layout values ----
+    const shellSty = wide
+      ? 'width:100%;min-height:100vh;background:#f6f0e2;display:flex;flex-direction:column'
+      : 'max-width:468px;margin:0 auto;min-height:100vh;background:#f6f0e2;box-shadow:0 0 60px rgba(0,0,0,.25);display:flex;flex-direction:column;position:relative';
+
+    const headerInnerSty = wide
+      ? 'display:flex;align-items:center;gap:16px;padding:12px 40px;max-width:1200px;margin:0 auto;width:100%'
+      : 'display:flex;align-items:center;gap:11px;padding:11px 15px';
+
+    const heroSty = (wide ? 'padding:56px 40px 48px;' : 'padding:26px 18px 22px;')
+      + "text-align:center;color:#f6f0e2;background-image:radial-gradient(120% 90% at 50% 0%,#0f5c4a,#0a4034),linear-gradient(45deg,rgba(201,162,39,.08) 25%,transparent 25%,transparent 75%,rgba(201,162,39,.08) 75%);background-size:auto,24px 24px";
+
+    const heroNameSty = "font-family:'Amiri',serif;font-weight:700;line-height:1.2;"
+      + (wide ? 'font-size:40px' : 'font-size:22px');
+
+    const homeGridSty = wide
+      ? 'display:grid;grid-template-columns:1fr 1fr;gap:8px 40px;max-width:1160px;margin:0 auto;width:100%;padding:26px 40px 40px;align-items:start'
+      : 'display:block;padding:0 15px';
+
+    const membersGridSty = wide
+      ? 'display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px'
+      : 'display:grid;grid-template-columns:1fr 1fr;gap:9px';
+
+    const screenPad = wide
+      ? 'max-width:1160px;margin:0 auto;width:100%;padding:34px 40px 52px'
+      : 'padding:18px 15px 30px';
+
+    const donatePad = wide
+      ? 'max-width:880px;margin:0 auto;width:100%;padding:34px 40px 52px'
+      : 'padding:18px 15px 30px';
+
+    const balanceRowSty = wide
+      ? 'display:flex;gap:16px;align-items:stretch'
+      : 'display:block';
+    const statTrioSty = wide
+      ? 'flex:none;width:420px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px'
+      : 'display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-top:11px';
+
+    const accountsGridSty = wide
+      ? 'display:grid;grid-template-columns:1fr 1fr;gap:8px 40px;align-items:start'
+      : 'display:block';
+
+    const activitiesGridSty = wide
+      ? 'display:grid;grid-template-columns:repeat(3,1fr);gap:16px'
+      : 'display:flex;flex-direction:column;gap:11px';
+
+    const donateColsSty = wide
+      ? 'display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start'
+      : 'display:flex;flex-direction:column;gap:12px';
+
+    const amountsGridSty = wide
+      ? 'display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:18px'
+      : 'display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:16px';
+
+    return {
+      isHome: s === 'home', isAccounts: s === 'accounts',
+      isActivities: s === 'activities', isDonate: s === 'donate',
+      wide, narrow,
+      menuOpen: this.state.menuOpen,
+      toggleMenu: () => this.setState(st => ({ menuOpen: !st.menuOpen })),
+      closeMenu: () => this.setState({ menuOpen: false }),
+      goDonate: () => this.go('donate'),
+      prayers, members, guidelines, transactions, donors, activities, amounts, menuItems, navLinks, tabs,
+      copyBank: () => this.copy('123456789012', 'bankCopied'),
+      copyBkash: () => this.copy('01711000000', 'bkashCopied'),
+      bankCopyLabel: this.state.bankCopied ? 'Copied ✓' : 'Copy',
+      bkashCopyLabel: this.state.bkashCopied ? 'Copied ✓' : 'Copy',
+      shellSty, headerInnerSty, heroSty, heroNameSty, homeGridSty, membersGridSty,
+      screenPad, donatePad, balanceRowSty, statTrioSty, accountsGridSty,
+      activitiesGridSty, donateColsSty, amountsGridSty,
+    };
+  }
+}
+</script>
+
+
+</body></html>

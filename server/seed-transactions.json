@@ -1,0 +1,308 @@
+[
+  {
+    "id": "t34",
+    "date": "2026-07-08",
+    "type": "in",
+    "category": "জুমার সংগ্রহ",
+    "description": "জুমার সংগ্রহ",
+    "party": "জামাত",
+    "amount": 12450
+  },
+  {
+    "id": "t33",
+    "date": "2026-07-06",
+    "type": "out",
+    "category": "ইউটিলিটি",
+    "description": "বিদ্যুৎ বিল",
+    "party": "ইউটিলিটি",
+    "amount": 3200
+  },
+  {
+    "id": "t32",
+    "date": "2026-07-05",
+    "type": "in",
+    "category": "বিকাশ অনুদান",
+    "description": "অনুদান (বিকাশ)",
+    "party": "মোঃ রহমান",
+    "amount": 5000
+  },
+  {
+    "id": "t31",
+    "date": "2026-07-03",
+    "type": "out",
+    "category": "সম্মানী",
+    "description": "ইমামের সম্মানী",
+    "party": "মাসিক বেতন",
+    "amount": 15000
+  },
+  {
+    "id": "t30",
+    "date": "2026-07-01",
+    "type": "in",
+    "category": "সাধারণ অনুদান",
+    "description": "সাধারণ অনুদান",
+    "party": "নাম প্রকাশে অনিচ্ছুক",
+    "amount": 25000
+  },
+  {
+    "id": "t29",
+    "date": "2026-06-28",
+    "type": "out",
+    "category": "রক্ষণাবেক্ষণ",
+    "description": "পরিষ্কার সামগ্রী",
+    "party": "রক্ষণাবেক্ষণ",
+    "amount": 1150
+  },
+  {
+    "id": "t28",
+    "date": "2026-06-25",
+    "type": "in",
+    "category": "নির্মাণ তহবিল",
+    "description": "নির্মাণ তহবিল",
+    "party": "ভাই করিম",
+    "amount": 50000
+  },
+  {
+    "id": "t27",
+    "date": "2026-06-20",
+    "type": "in",
+    "category": "জুমার সংগ্রহ",
+    "description": "জুমার সংগ্রহ",
+    "party": "জামাত",
+    "amount": 10900
+  },
+  {
+    "id": "t26",
+    "date": "2026-06-14",
+    "type": "out",
+    "category": "ইউটিলিটি",
+    "description": "পানির বিল",
+    "party": "ইউটিলিটি",
+    "amount": 850
+  },
+  {
+    "id": "t25",
+    "date": "2026-06-13",
+    "type": "in",
+    "category": "জুমার সংগ্রহ",
+    "description": "জুমার সংগ্রহ",
+    "party": "জামাত",
+    "amount": 11200
+  },
+  {
+    "id": "t24",
+    "date": "2026-06-05",
+    "type": "out",
+    "category": "সম্মানী",
+    "description": "ইমামের সম্মানী",
+    "party": "মাসিক বেতন",
+    "amount": 15000
+  },
+  {
+    "id": "t23",
+    "date": "2026-06-03",
+    "type": "in",
+    "category": "সদকা",
+    "description": "সদকা",
+    "party": "সোনারগাঁও যুব সংঘ",
+    "amount": 8000
+  },
+  {
+    "id": "t22",
+    "date": "2026-06-01",
+    "type": "out",
+    "category": "নির্মাণ সামগ্রী",
+    "description": "রড ও সিমেন্ট",
+    "party": "সরবরাহকারী",
+    "amount": 32000
+  },
+  {
+    "id": "t21",
+    "date": "2026-05-30",
+    "type": "in",
+    "category": "জুমার সংগ্রহ",
+    "description": "জুমার সংগ্রহ",
+    "party": "জামাত",
+    "amount": 9800
+  },
+  {
+    "id": "t20",
+    "date": "2026-05-22",
+    "type": "in",
+    "category": "সাধারণ অনুদান",
+    "description": "সাধারণ অনুদান",
+    "party": "হাজী আব্দুল্লাহ",
+    "amount": 20000
+  },
+  {
+    "id": "t19",
+    "date": "2026-05-18",
+    "type": "out",
+    "category": "ইউটিলিটি",
+    "description": "বিদ্যুৎ বিল",
+    "party": "ইউটিলিটি",
+    "amount": 3050
+  },
+  {
+    "id": "t18",
+    "date": "2026-05-09",
+    "type": "in",
+    "category": "জুমার সংগ্রহ",
+    "description": "জুমার সংগ্রহ",
+    "party": "জামাত",
+    "amount": 10450
+  },
+  {
+    "id": "t17",
+    "date": "2026-05-05",
+    "type": "out",
+    "category": "সম্মানী",
+    "description": "ইমামের সম্মানী",
+    "party": "মাসিক বেতন",
+    "amount": 15000
+  },
+  {
+    "id": "t16",
+    "date": "2026-05-02",
+    "type": "out",
+    "category": "রক্ষণাবেক্ষণ",
+    "description": "ফ্যান মেরামত",
+    "party": "রক্ষণাবেক্ষণ",
+    "amount": 2400
+  },
+  {
+    "id": "t15",
+    "date": "2026-04-24",
+    "type": "in",
+    "category": "জুমার সংগ্রহ",
+    "description": "জুমার সংগ্রহ",
+    "party": "জামাত",
+    "amount": 9600
+  },
+  {
+    "id": "t14",
+    "date": "2026-04-17",
+    "type": "in",
+    "category": "নির্মাণ তহবিল",
+    "description": "নির্মাণ তহবিল",
+    "party": "ব্যবসায়ী সমিতি",
+    "amount": 40000
+  },
+  {
+    "id": "t13",
+    "date": "2026-04-10",
+    "type": "out",
+    "category": "ইউটিলিটি",
+    "description": "বিদ্যুৎ বিল",
+    "party": "ইউটিলিটি",
+    "amount": 2900
+  },
+  {
+    "id": "t12",
+    "date": "2026-04-05",
+    "type": "out",
+    "category": "সম্মানী",
+    "description": "ইমামের সম্মানী",
+    "party": "মাসিক বেতন",
+    "amount": 15000
+  },
+  {
+    "id": "t11",
+    "date": "2026-04-01",
+    "type": "in",
+    "category": "সদকা",
+    "description": "সদকা",
+    "party": "নাম প্রকাশে অনিচ্ছুক",
+    "amount": 6000
+  },
+  {
+    "id": "t10",
+    "date": "2026-03-27",
+    "type": "in",
+    "category": "জুমার সংগ্রহ",
+    "description": "জুমার সংগ্রহ",
+    "party": "জামাত",
+    "amount": 8900
+  },
+  {
+    "id": "t09",
+    "date": "2026-03-20",
+    "type": "in",
+    "category": "রমজান কার্যক্রম",
+    "description": "ইফতার তহবিল",
+    "party": "একাধিক দাতা",
+    "amount": 35000
+  },
+  {
+    "id": "t08",
+    "date": "2026-03-15",
+    "type": "out",
+    "category": "রমজান কার্যক্রম",
+    "description": "ইফতার সামগ্রী",
+    "party": "বাজার",
+    "amount": 28000
+  },
+  {
+    "id": "t07",
+    "date": "2026-03-10",
+    "type": "out",
+    "category": "ইউটিলিটি",
+    "description": "বিদ্যুৎ বিল",
+    "party": "ইউটিলিটি",
+    "amount": 3400
+  },
+  {
+    "id": "t06",
+    "date": "2026-03-05",
+    "type": "out",
+    "category": "সম্মানী",
+    "description": "ইমামের সম্মানী",
+    "party": "মাসিক বেতন",
+    "amount": 15000
+  },
+  {
+    "id": "t05",
+    "date": "2026-02-21",
+    "type": "in",
+    "category": "জুমার সংগ্রহ",
+    "description": "জুমার সংগ্রহ",
+    "party": "জামাত",
+    "amount": 8200
+  },
+  {
+    "id": "t04",
+    "date": "2026-02-14",
+    "type": "in",
+    "category": "সাধারণ অনুদান",
+    "description": "সাধারণ অনুদান",
+    "party": "ভাই ইউসুফ",
+    "amount": 15000
+  },
+  {
+    "id": "t03",
+    "date": "2026-02-06",
+    "type": "out",
+    "category": "ইউটিলিটি",
+    "description": "বিদ্যুৎ বিল",
+    "party": "ইউটিলিটি",
+    "amount": 2750
+  },
+  {
+    "id": "t02",
+    "date": "2026-01-24",
+    "type": "in",
+    "category": "জুমার সংগ্রহ",
+    "description": "জুমার সংগ্রহ",
+    "party": "জামাত",
+    "amount": 7900
+  },
+  {
+    "id": "t01",
+    "date": "2026-01-10",
+    "type": "out",
+    "category": "সম্মানী",
+    "description": "ইমামের সম্মানী",
+    "party": "মাসিক বেতন",
+    "amount": 15000
+  }
+]

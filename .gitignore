@@ -1,0 +1,17 @@
+node_modules
+dist
+.DS_Store
+
+# Backend runtime data — contains password hashes, never commit
+server/data.sqlite
+server/data.sqlite-shm
+server/data.sqlite-wal
+*.sqlite
+*.sqlite-*
+
+# Secrets / env
+.env
+.env.*
+
+# TS build info
+*.tsbuildinfo

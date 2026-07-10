@@ -1,0 +1,236 @@
+// Bengali numeral + formatting helpers, and all static UI strings in Bangla.
+// Arabic strings are intentionally left in Arabic per the design.
+
+const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯']
+
+/** Convert any Western digits in a string to Bengali digits. */
+export function toBn(input: string | number): string {
+  return String(input).replace(/[0-9]/g, (d) => BN_DIGITS[Number(d)])
+}
+
+/**
+ * Format a whole-taka amount using the South-Asian (lakh/crore) grouping
+ * — e.g. 184600 -> "১,৮৪,৬০০" — then prefix the ৳ sign.
+ * `signed` prepends + / − for income vs expense.
+ */
+export function formatTk(amount: number, opts: { signed?: boolean; sign?: 'in' | 'out' } = {}): string {
+  const abs = Math.abs(Math.round(amount))
+  const grouped = groupIndian(abs)
+  const bn = toBn(grouped)
+  if (opts.signed && opts.sign) {
+    const s = opts.sign === 'in' ? '+ ' : '− '
+    return `${s}৳${bn}`
+  }
+  return `৳${bn}`
+}
+
+/** South-Asian digit grouping: last 3 digits, then pairs. 1234567 -> 12,34,567 */
+function groupIndian(n: number): string {
+  const s = String(n)
+  if (s.length <= 3) return s
+  const last3 = s.slice(-3)
+  const rest = s.slice(0, -3)
+  return rest.replace(/\B(?=(\d\d)+(?!\d))/g, ',') + ',' + last3
+}
+
+// Bengali month names, index 0 = January.
+export const BN_MONTHS = [
+  'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+  'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর',
+]
+
+/** ISO 'YYYY-MM-DD' -> "০৮ জুলাই ২০২৬" */
+export function formatDateBn(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  return `${toBn(String(d).padStart(2, '0'))} ${BN_MONTHS[m - 1]} ${toBn(y)}`
+}
+
+/** ISO 'YYYY-MM' -> "জুলাই ২০২৬" */
+export function formatMonthBn(ym: string): string {
+  const [y, m] = ym.split('-').map(Number)
+  return `${BN_MONTHS[m - 1]} ${toBn(y)}`
+}
+
+// -------- All UI copy, in Bangla --------
+export const T = {
+  masjidNameAr: 'مسجد النور',
+  masjidNameBn: 'সোনারগাঁও আন-নূর জামে মসজিদ',
+  salamAr: 'السلام عليكم ورحمة الله',
+  menu: 'মেনু',
+
+  // Home / hero
+  bismillahAr: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+  bismillahBn: 'পরম করুণাময় ও অসীম দয়ালু আল্লাহর নামে',
+  heroTitleBn: 'সোনারগাঁও আন-নূর\nজামে মসজিদ',
+  heroDesc:
+    'আল্লাহর ঘর এবং আমাদের মহল্লার আপন ঠিকানা — সোনারগাঁওয়ে নামাজ, শিক্ষা ও ঐক্যের এক স্থান।',
+
+  // Prayer
+  prayerTimesAr: 'الصلاة',
+  prayerTimes: 'নামাজের সময়সূচি',
+  today: 'আজ · সোনারগাঁও',
+  jumuahKhutbah: 'জুমার খুতবা',
+
+  // Leadership
+  leadershipAr: 'إدارة المسجد',
+  leadership: 'পরিচালনা কমিটি',
+  president: 'সভাপতি',
+  secretary: 'সাধারণ সম্পাদক',
+  nameTBA: 'নাম যুক্ত করা হবে',
+  tba: 'যুক্ত করা হবে',
+
+  // Guidelines
+  guidelinesAr: 'آداب المسجد',
+  guidelines: 'মসজিদের নিয়মাবলি ও আচরণবিধি',
+
+  // Contact
+  contactAr: 'تواصل معنا',
+  contact: 'যোগাযোগ ও ঠিকানা',
+  mapPlaceholder: '[ মানচিত্র / অবস্থান ]',
+  addressLabel: 'ঠিকানা',
+  addressValue: 'সোনারগাঁও, বাংলাদেশ',
+  phoneLabel: 'ফোন',
+  phoneValue: '+৮৮০ ১XXX-XXXXXX',
+  emailLabel: 'ইমেইল',
+  emailValue: 'annur.masjid@example.com',
+  barakAr: 'بارك الله فيكم',
+  barakBn: 'আল্লাহ আপনাদের বরকত দান করুন',
+
+  // Accounts
+  accountsAr: 'حسابات المسجد',
+  accounts: 'মসজিদের হিসাব',
+  accountsUpdated: 'পূর্ণ স্বচ্ছতা · হালনাগাদ জুলাই ২০২৬',
+  currentBalance: 'বর্তমান স্থিতি',
+  balanceNote: 'সমস্ত অর্থ মসজিদের হিসাবে সংরক্ষিত',
+  donations: 'অনুদান',
+  expenses: 'ব্যয়',
+  loanDue: 'বকেয়া ঋণ',
+  thisMonth: 'এই মাসে',
+  forConstruction: 'নির্মাণ',
+  transactionHistory: 'লেনদেনের ইতিহাস',
+  incomeExpense: 'আয় ও ব্যয়',
+  whoDonated: 'কে কত দিয়েছেন',
+  donorsAr: 'المتبرعون',
+  accountsFooter:
+    'হিসাব প্রতি মাসে কমিটি কর্তৃক পর্যালোচনা করা হয় এবং যেকোনো সদস্যের অনুরোধে উন্মুক্ত।',
+
+  // Accounts — filter panel (new)
+  filterTitle: 'লেনদেন ফিল্টার করুন',
+  filterType: 'ধরন',
+  typeAll: 'সব',
+  typeIn: 'অনুদান',
+  typeOut: 'ব্যয়',
+  filterRange: 'সময়সীমা',
+  rangeAll: 'সব সময়',
+  rangeMonth: 'মাস',
+  rangeDate: 'নির্দিষ্ট তারিখ',
+  rangeCustom: 'কাস্টম সীমা',
+  fromDate: 'শুরু',
+  toDate: 'শেষ',
+  searchLabel: 'অনুসন্ধান',
+  searchPlaceholder: 'বিবরণ বা নাম লিখুন…',
+  reset: 'রিসেট',
+  showingCount: (n: number, total: number) => `${toBn(total)} টির মধ্যে ${toBn(n)} টি দেখানো হচ্ছে`,
+  totalIn: 'মোট আয়',
+  totalOut: 'মোট ব্যয়',
+  net: 'নিট',
+  noResults: 'এই ফিল্টারে কোনো লেনদেন পাওয়া যায়নি।',
+
+  // Activities
+  activitiesAr: 'أنشطة المسجد',
+  activities: 'কার্যক্রম ও অনুষ্ঠান',
+  regularPrograms: 'নিয়মিত কার্যক্রম',
+  ongoingProject: 'চলমান প্রকল্প',
+  projectTitle: 'মসজিদ সম্প্রসারণ — দ্বিতীয় তলা',
+  projectDesc:
+    'ক্রমবর্ধমান জুমার জামাত, নারীদের নামাজের স্থান ও একটি মক্তব শ্রেণিকক্ষের জন্য আরও জায়গা তৈরিতে আমাদের সহায়তা করুন।',
+  raised: (v: string) => `${v} সংগৃহীত`,
+  goal: (v: string) => `লক্ষ্য ${v}`,
+  contributeNow: 'এখনই দান করুন',
+
+  // Donate
+  donateAr: 'الصدقة والزكاة',
+  donate: 'দান',
+  supportMasjid: 'মসজিদকে সহায়তা করুন',
+  ayahAr: 'مَّن ذَا الَّذِي يُقْرِضُ اللَّهَ قَرْضًا حَسَنًا',
+  ayahBn: '“কে আছে যে আল্লাহকে উত্তম ঋণ দেবে…” — সূরা আল-বাকারা ২:২৪৫',
+  chooseAmount: 'পরিমাণ নির্বাচন করুন',
+  amountOther: 'অন্যান্য',
+  bankTransfer: 'ব্যাংক ট্রান্সফার',
+  bankAr: 'بنك',
+  accountName: 'হিসাবের নাম',
+  accountNameValue: 'সোনারগাঁও আন-নূর জামে মসজিদ',
+  accountNo: 'হিসাব নম্বর',
+  bankBranch: 'ব্যাংক / শাখা',
+  bankBranchValue: 'ইসলামী ব্যাংক · সোনারগাঁও',
+  copy: 'কপি',
+  copied: 'কপি হয়েছে ✓',
+  bkashSub: 'সেন্ড মানি / মার্চেন্ট',
+  bkashNumber: 'বিকাশ নম্বর',
+  jazakAr: 'جزاكم الله خيرًا',
+  jazakBn: 'আল্লাহ আপনাদের উত্তম প্রতিদান দিন',
+
+  // Nav
+  navHome: 'হোম',
+  navActivities: 'কার্যক্রম',
+  navAccounts: 'হিসাব',
+  navDonate: 'দান',
+
+  // ---- Dashboard / auth ----
+  dashboard: 'ড্যাশবোর্ড',
+  login: 'লগইন',
+  logout: 'লগআউট',
+  username: 'ইউজারনেম',
+  password: 'পাসওয়ার্ড',
+  loginTitle: 'ড্যাশবোর্ড লগইন',
+  loginSubtitle: 'পরিচালনা কমিটির জন্য',
+  loginButton: 'প্রবেশ করুন',
+  loggingIn: 'প্রবেশ করা হচ্ছে…',
+  backToSite: '← ওয়েবসাইটে ফিরুন',
+  roleAdmin: 'অ্যাডমিন',
+  roleEditor: 'এডিটর',
+
+  tabTransactions: 'লেনদেন',
+  tabPrayer: 'নামাজের সময়',
+  tabUsers: 'ব্যবহারকারী',
+
+  // Transaction admin
+  addTransaction: 'নতুন লেনদেন',
+  editTransaction: 'লেনদেন সম্পাদনা',
+  fieldDate: 'তারিখ',
+  fieldType: 'ধরন',
+  fieldCategory: 'খাত',
+  fieldDesc: 'বিবরণ',
+  fieldParty: 'উৎস / প্রাপক',
+  fieldAmount: 'পরিমাণ (৳)',
+  save: 'সংরক্ষণ',
+  saving: 'সংরক্ষণ হচ্ছে…',
+  cancel: 'বাতিল',
+  edit: 'সম্পাদনা',
+  del: 'মুছুন',
+  confirmDelete: 'এই লেনদেন মুছে ফেলবেন?',
+  saved: 'সংরক্ষিত হয়েছে ✓',
+
+  // Users admin
+  addUser: 'নতুন ব্যবহারকারী',
+  role: 'ভূমিকা',
+  status: 'অবস্থা',
+  activeLabel: 'সক্রিয়',
+  inactiveLabel: 'নিষ্ক্রিয়',
+  deactivate: 'নিষ্ক্রিয় করুন',
+  activate: 'সক্রিয় করুন',
+  resetPassword: 'পাসওয়ার্ড রিসেট',
+  createdAt: 'তৈরি',
+
+  // Prayer admin
+  prayerAdminNote: 'নামাজের সময় ও নোট হালনাগাদ করুন। এটি হোম পেজে দেখানো হবে।',
+  fieldTime: 'সময়',
+  fieldNote: 'নোট',
+  fieldPeriod: 'বেলা',
+  jumuahTime: 'জুমার খুতবার সময়',
+
+  // Change password
+  changePassword: 'পাসওয়ার্ড পরিবর্তন',
+  currentPassword: 'বর্তমান পাসওয়ার্ড',
+  newPassword: 'নতুন পাসওয়ার্ড',
+} as const

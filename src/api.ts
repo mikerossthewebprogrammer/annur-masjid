@@ -26,6 +26,125 @@ export interface PrayerTimes {
   jumuah: string
 }
 
+export interface FinanceSummary {
+  currentBalance: number
+  monthIncome: number
+  monthExpense: number
+  loanDue: number
+  latestTransactionDate: string | null
+}
+
+export interface FamilyMember {
+  id: number
+  name: string
+  relation?: string
+  phone?: string
+  active?: boolean
+}
+
+export type ContributionStatus = 'paid' | 'partial' | 'unpaid' | 'overdue' | 'not_due'
+
+export interface ContributionPeriod {
+  key: string
+  label: string
+  dueDate?: string
+  expected: number
+  paid: number
+  outstanding: number
+  status: ContributionStatus
+}
+
+export interface PaymentAllocation {
+  periodKey: string
+  amount: number
+}
+
+export interface ContributionPayment {
+  id: string | number
+  date: string
+  amount: number
+  method: string
+  reference?: string
+  note?: string
+  voided?: boolean
+  voidReason?: string | null
+  allocations: PaymentAllocation[]
+}
+
+export interface FamilyReminder {
+  id: number
+  periodKey: string | null
+  note: string
+  createdAt: string
+  actor?: string | null
+}
+
+export interface FamilySummary {
+  id: number
+  code: string
+  name: string
+  headName?: string
+  phone?: string
+  active: boolean
+  frequency: 'monthly' | 'annual'
+  amount: number
+  memberCount?: number
+  expected?: number
+  paid?: number
+  outstanding?: number
+  lastPaymentDate?: string | null
+  status?: ContributionStatus
+}
+
+export interface FamilyDetail extends FamilySummary {
+  address?: string
+  dueDay?: number
+  startDate?: string
+  notes?: string
+  members: FamilyMember[]
+  periods: ContributionPeriod[]
+  payments: ContributionPayment[]
+  reminders?: FamilyReminder[]
+}
+
+export interface FamilyDraft {
+  code: string
+  name: string
+  headName?: string
+  phone?: string
+  address?: string
+  frequency: 'monthly' | 'annual'
+  amount: number
+  dueDay?: number
+  startDate: string
+  active: boolean
+  notes?: string
+}
+
+export interface OverviewData {
+  currentBalance: number
+  monthIncome: number
+  monthExpense: number
+  activeFamilies: number
+  expected: number
+  collected: number
+  outstanding: number
+  collectionRate: number
+  loanDue?: number
+  recentTransactions: Txn[]
+  overdueFamilies: FamilySummary[]
+}
+
+export interface AuditEntry {
+  id: number
+  actor?: string | null
+  action: string
+  entityType: string
+  entityId?: string | number
+  details?: unknown
+  createdAt: string
+}
+
 class ApiError extends Error {}
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -47,6 +166,38 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     throw new ApiError(msg)
   }
   return data as T
+}
+
+async function requestBlob(path: string): Promise<Blob> {
+  const headers: Record<string, string> = {}
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  const controller = new AbortController()
+  const timeout = window.setTimeout(() => controller.abort(), 30_000)
+  try {
+    const res = await fetch(`/api${path}`, { headers, signal: controller.signal })
+    if (!res.ok) {
+      if (res.status === 401) setToken(null)
+      throw new ApiError('ব্যাকআপ তৈরি করা যায়নি')
+    }
+    return res.blob()
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new ApiError('ব্যাকআপ তৈরি করতে বেশি সময় লাগছে। আবার চেষ্টা করুন।')
+    }
+    throw error
+  } finally {
+    window.clearTimeout(timeout)
+  }
+}
+
+function queryString(values: Record<string, string | number | undefined>) {
+  const params = new URLSearchParams()
+  Object.entries(values).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') params.set(key, String(value))
+  })
+  const query = params.toString()
+  return query ? `?${query}` : ''
 }
 
 export const api = {
@@ -72,11 +223,77 @@ export const api = {
 
   // transactions
   listTransactions: () => request<{ transactions: Txn[] }>('/transactions'),
+  listAdminTransactions: () => request<{ transactions: Txn[] }>('/admin/transactions'),
   createTransaction: (t: Omit<Txn, 'id'>) =>
     request<{ transaction: Txn }>('/transactions', { method: 'POST', body: JSON.stringify(t) }),
   updateTransaction: (id: string, t: Omit<Txn, 'id'>) =>
     request<{ transaction: Txn }>(`/transactions/${id}`, { method: 'PATCH', body: JSON.stringify(t) }),
   deleteTransaction: (id: string) => request<{ ok: true }>(`/transactions/${id}`, { method: 'DELETE' }),
+
+  // public, privacy-safe aggregate accounting
+  getFinanceSummary: (month?: string) =>
+    request<FinanceSummary>(`/finance-summary${queryString({ month })}`),
+
+  // dashboard accounting
+  getOverview: (month: string) => {
+    const [year, monthNumber] = month.split('-').map(Number)
+    return request<OverviewData>(`/admin/overview${queryString({ year, month: monthNumber })}`)
+  },
+  listFamilies: (filters: { search?: string; year?: number; status?: string } = {}) =>
+    request<{ families: FamilySummary[] }>(`/families${queryString(filters)}`),
+  getFamily: (id: number, year: number) =>
+    request<{ family: FamilyDetail }>(`/families/${id}${queryString({ year })}`),
+  createFamily: (draft: FamilyDraft) =>
+    request<{ family: FamilyDetail }>('/families', { method: 'POST', body: JSON.stringify(draft) }),
+  updateFamily: (id: number, draft: Partial<FamilyDraft>) =>
+    request<{ family: FamilyDetail }>(`/families/${id}`, { method: 'PATCH', body: JSON.stringify(draft) }),
+  addFamilyMember: (familyId: number, member: { name: string; relation?: string; phone?: string }) =>
+    request<{ member: FamilyMember }>(`/families/${familyId}/members`, {
+      method: 'POST',
+      body: JSON.stringify(member),
+    }),
+  updateFamilyMember: (familyId: number, memberId: number, patch: Partial<FamilyMember>) =>
+    request<{ member: FamilyMember }>(`/families/${familyId}/members/${memberId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  deleteFamilyMember: (familyId: number, memberId: number) =>
+    request<{ ok: true }>(`/families/${familyId}/members/${memberId}`, { method: 'DELETE' }),
+  recordFamilyPayment: (
+    familyId: number,
+    payment: {
+      requestId: string
+      date: string
+      amount: number
+      method: string
+      reference?: string
+      note?: string
+      allocations: PaymentAllocation[]
+    },
+  ) =>
+    request<{ payment: ContributionPayment }>(`/families/${familyId}/payments`, {
+      method: 'POST',
+      body: JSON.stringify(payment),
+    }),
+  voidFamilyPayment: (paymentId: string | number, reason: string) =>
+    request<{ ok: true }>(`/payments/${paymentId}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ reason }),
+    }),
+  logFamilyReminder: (familyId: number, reminder: { periodKey: string; note: string }) =>
+    request<{ reminder: FamilyReminder }>(`/families/${familyId}/reminders`, {
+      method: 'POST',
+      body: JSON.stringify(reminder),
+    }),
+  importFamilies: (families: FamilyDraft[]) =>
+    request<{ imported: number; errors?: { row: number; error: string }[] }>('/families/import', {
+      method: 'POST',
+      body: JSON.stringify({ rows: families }),
+    }),
+  listAudit: () => request<{ entries: AuditEntry[] }>('/audit-logs'),
+  updateFinanceSettings: (loanDue: number) =>
+    request<{ loanDue: number }>('/admin/finance-settings', { method: 'PUT', body: JSON.stringify({ loanDue }) }),
+  downloadBackup: () => requestBlob('/admin/backup'),
 
   // prayer times
   getPrayerTimes: () => request<PrayerTimes>('/prayer-times'),

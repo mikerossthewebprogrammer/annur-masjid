@@ -2,10 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { C, F } from '../theme'
 import { T, formatTk, formatDateBn } from '../i18n'
 import { availableMonths, type Txn } from '../data/transactions'
-import { donors, balance, loanDue } from '../data/content'
 import { applyFilter, totalsOf } from '../data/filterTxns'
 import { TxnFilters, type FilterState } from '../components/TxnFilters'
-import { api } from '../api'
+import { api, type FinanceSummary } from '../api'
 
 const initialFilter: FilterState = {
   type: 'all',
@@ -20,17 +19,19 @@ const initialFilter: FilterState = {
 export function Accounts() {
   const [transactions, setTransactions] = useState<Txn[]>([])
   const [filter, setFilter] = useState<FilterState>(initialFilter)
+  const [finance, setFinance] = useState<FinanceSummary | null>(null)
+  const [loadError, setLoadError] = useState(false)
 
   // Load the shared ledger from the API.
   useEffect(() => {
-    api
-      .listTransactions()
-      .then((r) => {
-        setTransactions(r.transactions)
-        const m = availableMonths(r.transactions)
+    Promise.all([api.listTransactions(), api.getFinanceSummary()])
+      .then(([ledger, summary]) => {
+        setTransactions(ledger.transactions)
+        setFinance(summary)
+        const m = availableMonths(ledger.transactions)
         if (m[0]) setFilter((f) => (f.month ? f : { ...f, month: m[0] }))
       })
-      .catch(() => setTransactions([]))
+      .catch(() => setLoadError(true))
   }, [])
 
   const months = useMemo(() => availableMonths(transactions), [transactions])
@@ -39,11 +40,11 @@ export function Accounts() {
   const filtered = useMemo(() => applyFilter(transactions, filter), [transactions, filter])
   const totals = useMemo(() => totalsOf(filtered), [filtered])
 
-  // Headline stat trio — computed from the latest month, independent of filters.
-  const monthStats = useMemo(() => {
-    const inMonth = transactions.filter((t) => t.date.slice(0, 7) === latestMonth)
-    return totalsOf(inMonth)
-  }, [transactions, latestMonth])
+  const monthStats = finance
+    ? { in: finance.monthIncome, out: finance.monthExpense }
+    : totalsOf(transactions.filter((t) => t.date.slice(0, 7) === latestMonth))
+  const currentBalance = finance?.currentBalance ?? totalsOf(transactions).net
+  const publicDonations = useMemo(() => transactions.filter((t) => t.type === 'in').slice(0, 8), [transactions])
 
   const patch = (p: Partial<FilterState>) => setFilter((f) => ({ ...f, ...p }))
 
@@ -53,8 +54,16 @@ export function Accounts() {
         <div style={{ textAlign: 'center', marginBottom: 16 }}>
           <div style={{ fontFamily: F.arabicHead, color: C.goldInk, fontSize: 17 }}>{T.accountsAr}</div>
           <div style={{ fontFamily: F.ui, fontSize: 23, fontWeight: 700, color: C.green }}>{T.accounts}</div>
-          <div style={{ fontSize: 11, color: C.muted }}>{T.accountsUpdated}</div>
+          <div style={{ fontSize: 11, color: C.muted }}>
+            {finance?.latestTransactionDate ? T.accountsUpdatedOn(finance.latestTransactionDate) : T.accountsUpdated}
+          </div>
         </div>
+
+        {loadError && (
+          <div style={{ marginBottom: 14, padding: 12, borderRadius: 10, background: 'rgba(164,68,46,.1)', color: C.danger, textAlign: 'center' }}>
+            {T.loadError}
+          </div>
+        )}
 
         {/* Balance hero + stat trio */}
         <div className="balance-row">
@@ -74,14 +83,14 @@ export function Accounts() {
             }}
           >
             <div style={{ fontSize: 11, letterSpacing: '1px', color: C.goldSoft }}>{T.currentBalance}</div>
-            <div style={{ fontFamily: F.ui, fontSize: 38, fontWeight: 700, marginTop: 4 }}>{formatTk(balance)}</div>
+            <div style={{ fontFamily: F.ui, fontSize: 38, fontWeight: 700, marginTop: 4 }}>{currentBalance < 0 ? '− ' : ''}{formatTk(currentBalance)}</div>
             <div style={{ fontSize: 11, color: 'rgba(246,240,226,.7)', marginTop: 2 }}>{T.balanceNote}</div>
           </div>
 
           <div className="stat-trio">
             <StatCard label={T.donations} value={formatTk(monthStats.in)} sub={T.thisMonth} color={C.green} />
             <StatCard label={T.expenses} value={formatTk(monthStats.out)} sub={T.thisMonth} color={C.danger} />
-            <StatCard label={T.loanDue} value={formatTk(loanDue)} sub={T.forConstruction} color="#8a6a12" />
+            <StatCard label={T.loanDue} value={formatTk(finance?.loanDue || 0)} sub={T.forConstruction} color="#8a6a12" />
           </div>
         </div>
 
@@ -170,8 +179,10 @@ export function Accounts() {
                 boxShadow: '0 6px 18px rgba(15,92,74,.06)',
               }}
             >
-              {donors.map((d, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '12px 14px', borderBottom: '1px solid rgba(15,92,74,.08)' }}>
+              {publicDonations.length === 0 ? (
+                <div style={{ padding: 24, textAlign: 'center', color: C.muted }}>{T.noResults}</div>
+              ) : publicDonations.map((d) => (
+                <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '12px 14px', borderBottom: '1px solid rgba(15,92,74,.08)' }}>
                   <span
                     style={{
                       flex: 'none',
@@ -187,11 +198,11 @@ export function Accounts() {
                       fontSize: 15,
                     }}
                   >
-                    {d.name.charAt(0)}
+                    {d.by.charAt(0)}
                   </span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: C.ink }}>{d.name}</div>
-                    <div style={{ fontSize: 11, color: C.muted2 }}>{d.purpose}</div>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: C.ink }}>{d.by}</div>
+                    <div style={{ fontSize: 11, color: C.muted2 }}>{d.desc}</div>
                   </div>
                   <div style={{ fontWeight: 800, fontSize: 13.5, color: C.green }}>{formatTk(d.amount)}</div>
                 </div>

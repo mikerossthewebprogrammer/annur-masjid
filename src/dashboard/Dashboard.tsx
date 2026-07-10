@@ -7,18 +7,24 @@ import { TransactionsAdmin } from './TransactionsAdmin'
 import { PrayerTimesAdmin } from './PrayerTimesAdmin'
 import { UsersAdmin } from './UsersAdmin'
 import { ChangePassword } from './ChangePassword'
+import { OverviewAdmin } from './OverviewAdmin'
+import { FamiliesAdmin } from './FamiliesAdmin'
+import { AuditAdmin } from './AuditAdmin'
 
-type Tab = 'transactions' | 'prayer' | 'users'
+type Tab = 'overview' | 'transactions' | 'families' | 'prayer' | 'users' | 'audit'
 
 export function Dashboard() {
   const { user, logout } = useAuth()
-  const [tab, setTab] = useState<Tab>('transactions')
+  const [tab, setTab] = useState<Tab>('overview')
   const [showPw, setShowPw] = useState(false)
 
   const allTabs: { key: Tab; label: string; adminOnly?: boolean }[] = [
+    { key: 'overview', label: T.tabOverview },
     { key: 'transactions', label: T.tabTransactions },
+    { key: 'families', label: T.tabFamilies },
     { key: 'prayer', label: T.tabPrayer },
     { key: 'users', label: T.tabUsers, adminOnly: true },
+    { key: 'audit', label: T.tabAudit, adminOnly: true },
   ]
   const tabs = allTabs.filter((t) => !t.adminOnly || user?.role === 'admin')
 
@@ -52,7 +58,7 @@ export function Dashboard() {
         </div>
 
         {/* Tabs */}
-        <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 18px', display: 'flex', gap: 4 }}>
+        <div className="dashboard-tabs" style={{ maxWidth: 1100, margin: '0 auto', padding: '0 18px', display: 'flex', gap: 4 }}>
           {tabs.map((t) => {
             const active = t.key === tab
             return (
@@ -79,9 +85,17 @@ export function Dashboard() {
       </header>
 
       <main style={{ maxWidth: 1100, margin: '0 auto', padding: '22px 18px 60px' }}>
+        {tab === 'overview' && (
+          <OverviewAdmin
+            onOpenTransactions={() => setTab('transactions')}
+            onOpenFamilies={() => setTab('families')}
+          />
+        )}
         {tab === 'transactions' && <TransactionsAdmin />}
+        {tab === 'families' && <FamiliesAdmin />}
         {tab === 'prayer' && <PrayerTimesAdmin />}
         {tab === 'users' && user?.role === 'admin' && <UsersAdmin currentUserId={user.id} />}
+        {tab === 'audit' && user?.role === 'admin' && <AuditAdmin />}
       </main>
 
       {showPw && <ChangePassword onClose={() => setShowPw(false)} />}

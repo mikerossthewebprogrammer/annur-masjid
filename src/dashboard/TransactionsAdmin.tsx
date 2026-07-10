@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { C, F } from '../theme'
 import { T, formatTk, formatDateBn } from '../i18n'
 import { api, ApiError } from '../api'
-import type { Txn, TxnType } from '../data/transactions'
+import { availableMonths, type Txn, type TxnType } from '../data/transactions'
+import { applyFilter, totalsOf } from '../data/filterTxns'
+import { TxnFilters, type FilterState } from '../components/TxnFilters'
+import { useAuth } from '../auth/AuthContext'
+import { downloadText, makeCsv } from './csv'
 import { card, fieldLabel, primaryBtn, subtleBtn } from './ui'
 
 type Draft = Omit<Txn, 'id'>
@@ -14,23 +18,43 @@ const emptyDraft = (): Draft => ({
   desc: '',
   by: '',
   amount: 0,
+  visibility: 'public',
 })
+
+const initialFilter: FilterState = {
+  type: 'all',
+  rangeMode: 'all',
+  month: '',
+  date: '',
+  from: '',
+  to: '',
+  search: '',
+}
 
 const CATEGORIES = ['জুমার সংগ্রহ', 'সাধারণ অনুদান', 'নির্মাণ তহবিল', 'সদকা', 'রমজান কার্যক্রম', 'বিকাশ অনুদান', 'ইউটিলিটি', 'সম্মানী', 'রক্ষণাবেক্ষণ', 'নির্মাণ সামগ্রী']
 
 export function TransactionsAdmin() {
+  const { user } = useAuth()
   const [list, setList] = useState<Txn[]>([])
   const [loading, setLoading] = useState(true)
   const [editingId, setEditingId] = useState<string | null>(null) // null = not open, '' = new
   const [draft, setDraft] = useState<Draft>(emptyDraft())
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const [filter, setFilter] = useState<FilterState>(initialFilter)
+  const [visibleCount, setVisibleCount] = useState(50)
 
   async function load() {
     setLoading(true)
+    setLoadError('')
     try {
-      const r = await api.listTransactions()
+      const r = await api.listAdminTransactions()
       setList(r.transactions)
+      const months = availableMonths(r.transactions)
+      setFilter((current) => ({ ...current, month: current.month || months[0] || '' }))
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : T.loadError)
     } finally {
       setLoading(false)
     }
@@ -45,7 +69,18 @@ export function TransactionsAdmin() {
     setError('')
   }
   function openEdit(t: Txn) {
-    setDraft({ date: t.date, type: t.type, category: t.category, desc: t.desc, by: t.by, amount: t.amount })
+    setDraft({
+      date: t.date,
+      type: t.type,
+      category: t.category,
+      desc: t.desc,
+      by: t.by,
+      amount: t.amount,
+      visibility: t.visibility || 'public',
+      sourceType: t.sourceType,
+      familyId: t.familyId,
+      paymentId: t.paymentId,
+    })
     setEditingId(t.id)
     setError('')
   }
@@ -70,23 +105,40 @@ export function TransactionsAdmin() {
   }
 
   async function remove(id: string) {
-    if (!confirm(T.confirmDelete)) return
+    if (!confirm(T.confirmVoid)) return
     await api.deleteTransaction(id)
     await load()
   }
 
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }))
   const formOpen = editingId !== null
+  const months = useMemo(() => availableMonths(list), [list])
+  const filtered = useMemo(() => applyFilter(list, filter), [list, filter])
+  const totals = useMemo(() => totalsOf(filtered), [filtered])
+  const shown = filtered.slice(0, visibleCount)
+
+  function exportCsv() {
+    const rows = [
+      ['date', 'type', 'category', 'description', 'party', 'amount', 'visibility'],
+      ...filtered.map((t) => [t.date, t.type, t.category, t.desc, t.by, t.amount, t.visibility || 'public']),
+    ]
+    downloadText(`masjid-ledger-${new Date().toISOString().slice(0, 10)}.csv`, makeCsv(rows))
+  }
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <div style={{ fontFamily: F.ui, fontSize: 20, fontWeight: 700, color: C.green }}>{T.tabTransactions}</div>
-        {!formOpen && (
-          <button onClick={openNew} style={primaryBtn}>
-            + {T.addTransaction}
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button onClick={exportCsv} style={subtleBtn} disabled={filtered.length === 0}>
+            CSV ডাউনলোড
           </button>
-        )}
+          {!formOpen && (
+            <button onClick={openNew} style={primaryBtn}>
+              + {T.addTransaction}
+            </button>
+          )}
+        </div>
       </div>
 
       {formOpen && (
@@ -134,6 +186,17 @@ export function TransactionsAdmin() {
               <label style={fieldLabel}>{T.fieldParty}</label>
               <input className="filter-input" value={draft.by} onChange={(e) => patch({ by: e.target.value })} />
             </div>
+            <div>
+              <label style={fieldLabel}>{T.fieldVisibility}</label>
+              <select
+                className="filter-select"
+                value={draft.visibility || 'public'}
+                onChange={(e) => patch({ visibility: e.target.value as 'public' | 'private' })}
+              >
+                <option value="public">{T.visibilityPublic}</option>
+                <option value="private">{T.visibilityPrivate}</option>
+              </select>
+            </div>
           </div>
 
           {error && <div style={errBox}>{error}</div>}
@@ -149,13 +212,37 @@ export function TransactionsAdmin() {
         </div>
       )}
 
+      <div style={{ marginBottom: 14 }}>
+        <TxnFilters
+          value={filter}
+          onChange={(next) => {
+            setFilter((current) => ({ ...current, ...next }))
+            setVisibleCount(50)
+          }}
+          months={months}
+          onReset={() => setFilter({ ...initialFilter, month: months[0] || '' })}
+        />
+      </div>
+
+      <div className="admin-stat-grid" style={{ marginBottom: 14 }}>
+        <Summary label={T.totalIn} value={formatTk(totals.in)} color={C.green} />
+        <Summary label={T.totalOut} value={formatTk(totals.out)} color={C.danger} />
+        <Summary label={T.net} value={`${totals.net < 0 ? '− ' : ''}${formatTk(totals.net)}`} color={totals.net >= 0 ? C.green : C.danger} />
+        <Summary label="লেনদেন" value={`${totals.count}`} color={C.goldInk} />
+      </div>
+
       <div style={{ ...card, overflow: 'hidden' }}>
         {loading ? (
           <div style={{ padding: 24, textAlign: 'center', color: C.muted }}>…</div>
-        ) : list.length === 0 ? (
+        ) : loadError ? (
+          <div style={{ padding: 24, textAlign: 'center' }}>
+            <div style={{ color: C.danger, marginBottom: 10 }}>{loadError || T.loadError}</div>
+            <button onClick={load} style={subtleBtn}>{T.retry}</button>
+          </div>
+        ) : filtered.length === 0 ? (
           <div style={{ padding: 24, textAlign: 'center', color: C.muted }}>{T.noResults}</div>
         ) : (
-          list.map((t) => {
+          shown.map((t) => {
             const fg = t.type === 'in' ? C.green : C.danger
             return (
               <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderBottom: '1px solid rgba(15,92,74,.08)' }}>
@@ -179,22 +266,43 @@ export function TransactionsAdmin() {
                   <div style={{ fontSize: 13.5, fontWeight: 700, color: C.ink }}>{t.desc}</div>
                   <div style={{ fontSize: 11, color: C.muted2 }}>
                     {formatDateBn(t.date)} · {t.by} · {t.category}
+                    {t.visibility === 'private' ? ' · ব্যক্তিগত' : ''}
                   </div>
                 </div>
                 <div style={{ fontWeight: 800, fontSize: 13.5, color: fg, whiteSpace: 'nowrap' }}>
                   {formatTk(t.amount, { signed: true, sign: t.type })}
                 </div>
-                <button onClick={() => openEdit(t)} style={rowBtn}>
-                  {T.edit}
-                </button>
-                <button onClick={() => remove(t.id)} style={{ ...rowBtn, color: C.danger }}>
-                  {T.del}
-                </button>
+                {t.sourceType !== 'family_contribution' && t.sourceType !== 'contribution' && (
+                  <button onClick={() => openEdit(t)} style={rowBtn}>
+                    {T.edit}
+                  </button>
+                )}
+                {user?.role === 'admin' && t.sourceType !== 'family_contribution' && t.sourceType !== 'contribution' && (
+                  <button onClick={() => remove(t.id)} style={{ ...rowBtn, color: C.danger }}>
+                    বাতিল
+                  </button>
+                )}
               </div>
             )
           })
         )}
       </div>
+      {shown.length < filtered.length && (
+        <div style={{ textAlign: 'center', marginTop: 12 }}>
+          <button onClick={() => setVisibleCount((count) => count + 50)} style={subtleBtn}>
+            আরও দেখুন ({filtered.length - shown.length})
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Summary({ label, value, color }: { label: string; value: string; color: string }) {
+  return (
+    <div style={{ ...card, padding: 12, textAlign: 'center' }}>
+      <div style={{ fontSize: 11, color: C.muted }}>{label}</div>
+      <div style={{ fontSize: 17, fontWeight: 800, color, marginTop: 3 }}>{value}</div>
     </div>
   )
 }

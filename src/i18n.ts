@@ -104,7 +104,8 @@ export const T = {
   // Accounts
   accountsAr: 'حسابات المسجد',
   accounts: 'মসজিদের হিসাব',
-  accountsUpdated: 'পূর্ণ স্বচ্ছতা · হালনাগাদ জুলাই ২০২৬',
+  accountsUpdated: 'পূর্ণ স্বচ্ছতা · সরাসরি হিসাব থেকে হালনাগাদ',
+  accountsUpdatedOn: (date: string) => `পূর্ণ স্বচ্ছতা · ${formatDateBn(date)} পর্যন্ত হালনাগাদ`,
   currentBalance: 'বর্তমান স্থিতি',
   balanceNote: 'সমস্ত অর্থ মসজিদের হিসাবে সংরক্ষিত',
   donations: 'অনুদান',
@@ -196,6 +197,9 @@ export const T = {
   roleEditor: 'এডিটর',
 
   tabTransactions: 'লেনদেন',
+  tabOverview: 'সারসংক্ষেপ',
+  tabFamilies: 'পরিবার ও চাঁদা',
+  tabAudit: 'পরিবর্তনের ইতিহাস',
   tabPrayer: 'নামাজের সময়',
   tabUsers: 'ব্যবহারকারী',
 
@@ -208,12 +212,18 @@ export const T = {
   fieldDesc: 'বিবরণ',
   fieldParty: 'উৎস / প্রাপক',
   fieldAmount: 'পরিমাণ (৳)',
+  fieldVisibility: 'জনসম্মুখে দেখাবে',
+  visibilityPublic: 'হ্যাঁ, জনসম্মুখে',
+  visibilityPrivate: 'না, শুধু ড্যাশবোর্ডে',
   save: 'সংরক্ষণ',
   saving: 'সংরক্ষণ হচ্ছে…',
   cancel: 'বাতিল',
   edit: 'সম্পাদনা',
   del: 'মুছুন',
   confirmDelete: 'এই লেনদেন মুছে ফেলবেন?',
+  confirmVoid: 'এই লেনদেন বাতিল করবেন? ইতিহাস সংরক্ষিত থাকবে।',
+  loadError: 'তথ্য লোড করা যায়নি। সার্ভার সংযোগ পরীক্ষা করুন।',
+  retry: 'আবার চেষ্টা করুন',
   saved: 'সংরক্ষিত হয়েছে ✓',
 
   // Users admin

@@ -12,6 +12,10 @@ export interface Txn {
   desc: string // Bangla
   by: string // Bangla (donor / payee / source)
   amount: number // whole taka, always positive
+  visibility?: 'public' | 'private'
+  sourceType?: 'general' | 'manual' | 'family_contribution' | 'contribution'
+  familyId?: number | null
+  paymentId?: string | number | null
 }
 
 // Spans Jan–Jul 2026 so month / date / custom-range filtering is meaningful.

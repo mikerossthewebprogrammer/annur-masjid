@@ -1,10 +1,22 @@
 import { useEffect, useState } from 'react'
 import { C, F } from '../theme'
 import { T, toBn } from '../i18n'
-import { prayers as defaultPrayers, members, guidelines } from '../data/content'
+import { committeeLeadership, committeeMembers, prayers as defaultPrayers, guidelines } from '../data/content'
 import { SectionHeading } from '../components/SectionHeading'
 import { LocationMap } from '../components/LocationMap'
 import { api } from '../api'
+
+type CommitteeLeader = (typeof committeeLeadership)[number]
+
+function LeadershipCard({ member, featured = false }: { member: CommitteeLeader; featured?: boolean }) {
+  return (
+    <article className={`committee-leader${featured ? ' committee-leader--featured' : ''}`}>
+      <span className="committee-leader__order" aria-hidden="true">{member.order}</span>
+      <div className="committee-leader__role">{member.role}</div>
+      <div className="committee-leader__name">{member.name}</div>
+    </article>
+  )
+}
 
 export function Home() {
   const [prayers, setPrayers] = useState(defaultPrayers)
@@ -63,6 +75,45 @@ export function Home() {
       </section>
 
       <div className="home-grid">
+        <section className="committee-section" aria-labelledby="committee-title">
+          <div className="committee-shell">
+            <div className="committee-heading">
+              <div className="committee-heading__arabic">{T.leadershipAr}</div>
+              <h2 id="committee-title">{T.leadership}</h2>
+              <div className="committee-heading__rule" aria-hidden="true"><span /></div>
+            </div>
+
+            <div className="committee-tree" aria-label="কমিটির নেতৃত্ব">
+              <div className="committee-tree__crown">
+                <LeadershipCard member={committeeLeadership[0]} featured />
+              </div>
+              <div className="committee-tree__branches">
+                {committeeLeadership.slice(1).map((member) => (
+                  <LeadershipCard key={member.role} member={member} />
+                ))}
+              </div>
+            </div>
+
+            <div className="committee-roster">
+              <div className="committee-roster__heading">
+                <div>
+                  <span>مجلس الإدارة</span>
+                  <h3>{T.committeeMembers}</h3>
+                </div>
+                <strong>{toBn(committeeMembers.length)} জন</strong>
+              </div>
+              <ol className="committee-member-list">
+                {committeeMembers.map((name, index) => (
+                  <li key={name}>
+                    <span aria-hidden="true">{toBn(index + 1)}</span>
+                    <strong>{name}</strong>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </section>
+
         {/* Prayer times */}
         <section style={{ padding: '20px 4px 6px' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -133,88 +184,6 @@ export function Home() {
               <span style={{ fontWeight: 700, fontSize: 13 }}>{T.jumuahKhutbah}</span>
               <span style={{ fontWeight: 800, fontSize: 14 }}>দুপুর {toBn(jumuah)}</span>
             </div>
-          </div>
-        </section>
-
-        {/* Leadership */}
-        <section style={{ padding: '20px 4px 6px' }}>
-          <SectionHeading ar={T.leadershipAr} title={T.leadership} />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 11, marginBottom: 11 }}>
-            {[
-              { role: T.president, ar: 'ر' },
-              { role: T.secretary, ar: 'ك' },
-            ].map((m, i) => (
-              <div
-                key={i}
-                style={{
-                  background: 'linear-gradient(180deg,#0f5c4a,#0a4034)',
-                  color: C.cream,
-                  borderRadius: 14,
-                  padding: '16px 13px',
-                  textAlign: 'center',
-                  border: `1px solid ${C.gold}`,
-                }}
-              >
-                <div
-                  style={{
-                    width: 52,
-                    height: 52,
-                    borderRadius: '50%',
-                    margin: '0 auto 9px',
-                    background: 'rgba(232,207,130,.15)',
-                    border: `1.5px solid ${C.gold}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontFamily: F.arabic,
-                    fontSize: 21,
-                    color: C.goldSoft,
-                  }}
-                >
-                  {m.ar}
-                </div>
-                <div style={{ fontSize: 10.5, letterSpacing: '.4px', color: C.goldSoft }}>{m.role}</div>
-                <div style={{ fontWeight: 700, fontSize: 14, marginTop: 2 }}>{T.nameTBA}</div>
-              </div>
-            ))}
-          </div>
-          <div className="members-grid">
-            {members.map((mem, i) => (
-              <div
-                key={i}
-                style={{
-                  background: C.card,
-                  border: '1px solid rgba(184,145,46,.28)',
-                  borderRadius: 11,
-                  padding: '11px 12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                }}
-              >
-                <div
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: '50%',
-                    flex: 'none',
-                    background: 'rgba(15,92,74,.09)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontFamily: F.arabic,
-                    color: C.green,
-                    fontSize: 15,
-                  }}
-                >
-                  {mem.ar}
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: C.ink, lineHeight: 1.15 }}>{mem.role}</div>
-                  <div style={{ fontSize: 11, color: C.muted2 }}>{mem.name}</div>
-                </div>
-              </div>
-            ))}
           </div>
         </section>
 

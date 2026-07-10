@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { C, F } from '../theme'
 import { T, formatTk, formatDateBn } from '../i18n'
 import { api, ApiError } from '../api'
-import { availableMonths, type Txn, type TxnType } from '../data/transactions'
+import { availableMonths, isFamilyContributionTxn, type Txn, type TxnType } from '../data/transactions'
 import { applyFilter, totalsOf } from '../data/filterTxns'
 import { TxnFilters, type FilterState } from '../components/TxnFilters'
 import { useAuth } from '../auth/AuthContext'
@@ -23,6 +23,7 @@ const emptyDraft = (): Draft => ({
 
 const initialFilter: FilterState = {
   type: 'all',
+  source: 'all',
   rangeMode: 'all',
   month: '',
   date: '',
@@ -119,8 +120,11 @@ export function TransactionsAdmin() {
 
   function exportCsv() {
     const rows = [
-      ['date', 'type', 'category', 'description', 'party', 'amount', 'visibility'],
-      ...filtered.map((t) => [t.date, t.type, t.category, t.desc, t.by, t.amount, t.visibility || 'public']),
+      ['date', 'type', 'category', 'description', 'party', 'amount', 'visibility', 'sourceType', 'familyId', 'paymentId'],
+      ...filtered.map((t) => [
+        t.date, t.type, t.category, t.desc, t.by, t.amount, t.visibility || 'public',
+        t.sourceType || 'manual', t.familyId || '', t.paymentId || '',
+      ]),
     ]
     downloadText(`masjid-ledger-${new Date().toISOString().slice(0, 10)}.csv`, makeCsv(rows))
   }
@@ -220,6 +224,7 @@ export function TransactionsAdmin() {
             setVisibleCount(50)
           }}
           months={months}
+          showSourceFilter
           onReset={() => setFilter({ ...initialFilter, month: months[0] || '' })}
         />
       </div>
@@ -244,6 +249,7 @@ export function TransactionsAdmin() {
         ) : (
           shown.map((t) => {
             const fg = t.type === 'in' ? C.green : C.danger
+            const familyContribution = isFamilyContributionTxn(t)
             return (
               <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderBottom: '1px solid rgba(15,92,74,.08)' }}>
                 <span
@@ -266,18 +272,19 @@ export function TransactionsAdmin() {
                   <div style={{ fontSize: 13.5, fontWeight: 700, color: C.ink }}>{t.desc}</div>
                   <div style={{ fontSize: 11, color: C.muted2 }}>
                     {formatDateBn(t.date)} · {t.by} · {t.category}
+                    {familyContribution ? ' · পরিবার-সংযুক্ত' : ''}
                     {t.visibility === 'private' ? ' · ব্যক্তিগত' : ''}
                   </div>
                 </div>
                 <div style={{ fontWeight: 800, fontSize: 13.5, color: fg, whiteSpace: 'nowrap' }}>
                   {formatTk(t.amount, { signed: true, sign: t.type })}
                 </div>
-                {t.sourceType !== 'family_contribution' && t.sourceType !== 'contribution' && (
+                {!familyContribution && (
                   <button onClick={() => openEdit(t)} style={rowBtn}>
                     {T.edit}
                   </button>
                 )}
-                {user?.role === 'admin' && t.sourceType !== 'family_contribution' && t.sourceType !== 'contribution' && (
+                {user?.role === 'admin' && !familyContribution && (
                   <button onClick={() => remove(t.id)} style={{ ...rowBtn, color: C.danger }}>
                     বাতিল
                   </button>

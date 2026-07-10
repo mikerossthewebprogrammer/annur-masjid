@@ -8,6 +8,7 @@ import { api, type FinanceSummary } from '../api'
 
 const initialFilter: FilterState = {
   type: 'all',
+  source: 'all',
   rangeMode: 'all',
   month: '',
   date: '',

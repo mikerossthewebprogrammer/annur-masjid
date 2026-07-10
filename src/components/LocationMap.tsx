@@ -48,7 +48,7 @@ export function LocationMap() {
       keyboard: true,
     })
       .addTo(map)
-      .bindTooltip('সরকারবাড়ী জামে মসজিদ', {
+      .bindTooltip('সোনারগাঁও সরকারবাড়ী জামে মসজিদ', {
         permanent: true,
         direction: 'top',
         className: 'masjid-map-tooltip',

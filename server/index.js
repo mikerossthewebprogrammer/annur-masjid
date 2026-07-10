@@ -467,7 +467,9 @@ export function createApp(database = defaultDb) {
     const cash = database.prepare(`
       SELECT
         COALESCE(SUM(CASE WHEN type='in' THEN amount ELSE 0 END),0) AS income,
-        COALESCE(SUM(CASE WHEN type='out' THEN amount ELSE 0 END),0) AS expense
+        COALESCE(SUM(CASE WHEN type='out' THEN amount ELSE 0 END),0) AS expense,
+        COALESCE(SUM(CASE WHEN type='in' AND source_type IN ('contribution','family_contribution') THEN amount ELSE 0 END),0) AS family_contributions,
+        COALESCE(SUM(CASE WHEN type='in' AND source_type NOT IN ('contribution','family_contribution') THEN amount ELSE 0 END),0) AS other_income
       FROM transactions WHERE voided_at IS NULL AND substr(date,1,7)=?
     `).get(monthKey)
     const allCash = database.prepare(`
@@ -503,6 +505,8 @@ export function createApp(database = defaultDb) {
       currentBalance: allCash.balance,
       monthIncome: cash.income,
       monthExpense: cash.expense,
+      monthFamilyContributions: cash.family_contributions,
+      monthOtherIncome: cash.other_income,
       activeFamilies: families.length,
       expected,
       collected,
@@ -727,7 +731,7 @@ export function createApp(database = defaultDb) {
         INSERT INTO transactions
           (id,date,type,category,description,party,amount,created_by,created_at,visibility,source_type,family_id,payment_id)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
-      `).run(transactionId, paymentDate, 'in', 'Family contribution', `Contribution payment - ${family.code}`, family.name, amount, req.user.sub, now(), 'private', 'contribution', family.id, paymentId)
+      `).run(transactionId, paymentDate, 'in', 'পারিবারিক চাঁদা', `পারিবারিক চাঁদা - ${family.code}`, family.name, amount, req.user.sub, now(), 'private', 'family_contribution', family.id, paymentId)
       const insertAllocation = database.prepare('INSERT INTO payment_allocations (payment_id,period_key,amount) VALUES (?,?,?)')
       for (const allocation of allocations) insertAllocation.run(paymentId, allocation.period_key, allocation.amount)
       audit(database, req.user.sub, 'payment.create', 'contribution_payment', paymentId, { familyId: family.id, amount, allocations })

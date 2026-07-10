@@ -53,15 +53,15 @@ export function formatMonthBn(ym: string): string {
 
 // -------- All UI copy, in Bangla --------
 export const T = {
-  masjidNameAr: 'مسجد النور',
-  masjidNameBn: 'সোনারগাঁও আন-নূর জামে মসজিদ',
+  masjidNameAr: 'مسجد سونارغاون سركارباري الجامع',
+  masjidNameBn: 'সোনারগাঁও সরকারবাড়ী জামে মসজিদ',
   salamAr: 'السلام عليكم ورحمة الله',
   menu: 'মেনু',
 
   // Home / hero
   bismillahAr: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
   bismillahBn: 'পরম করুণাময় ও অসীম দয়ালু আল্লাহর নামে',
-  heroTitleBn: 'সোনারগাঁও আন-নূর\nজামে মসজিদ',
+  heroTitleBn: 'সোনারগাঁও সরকারবাড়ী\nজামে মসজিদ',
   heroDesc:
     'আল্লাহর ঘর এবং আমাদের মহল্লার আপন ঠিকানা — সোনারগাঁওয়ে নামাজ, শিক্ষা ও ঐক্যের এক স্থান।',
 
@@ -76,8 +76,8 @@ export const T = {
   leadership: 'পরিচালনা কমিটি',
   president: 'সভাপতি',
   secretary: 'সাধারণ সম্পাদক',
-  nameTBA: 'নাম যুক্ত করা হবে',
-  tba: 'যুক্ত করা হবে',
+  treasurer: 'কোষাধ্যক্ষ',
+  committeeMembers: 'সদস্যাগণ',
 
   // Guidelines
   guidelinesAr: 'آداب المسجد',
@@ -86,12 +86,12 @@ export const T = {
   // Contact
   contactAr: 'تواصل معنا',
   contact: 'যোগাযোগ ও ঠিকানা',
-  mapTitle: 'সরকারবাড়ী আন-নূর জামে মসজিদের অবস্থান',
-  mapDescription: 'অক্ষাংশ ২৪.৭০৭৬১৪ এবং দ্রাঘিমাংশ ৯০.২০৪৮৫০-এ সরকারবাড়ী জামে মসজিদের অবস্থান।',
+  mapTitle: 'সোনারগাঁও সরকারবাড়ী জামে মসজিদের অবস্থান',
+  mapDescription: 'অক্ষাংশ ২৪.৭০৭৬১৪ এবং দ্রাঘিমাংশ ৯০.২০৪৮৫০-এ সোনারগাঁও সরকারবাড়ী জামে মসজিদের অবস্থান।',
   mapInteractiveLabel: 'স্যাটেলাইট মানচিত্র',
   mapOpenAction: 'দিকনির্দেশনা নিন',
-  mapOpenLabel: 'সরকারবাড়ী জামে মসজিদের ইন্টার‌্যাক্টিভ মানচিত্র',
-  mapDirectionsLabel: 'গুগল ম্যাপে সরকারবাড়ী জামে মসজিদে যাওয়ার দিকনির্দেশনা দেখুন',
+  mapOpenLabel: 'সোনারগাঁও সরকারবাড়ী জামে মসজিদের ইন্টার‌্যাক্টিভ মানচিত্র',
+  mapDirectionsLabel: 'গুগল ম্যাপে সোনারগাঁও সরকারবাড়ী জামে মসজিদে যাওয়ার দিকনির্দেশনা দেখুন',
   addressLabel: 'ঠিকানা',
   addressValue: 'সরকারবাড়ী, সোনারগাঁও, মুক্তাগাছা, ময়মনসিংহ',
   phoneLabel: 'ফোন',
@@ -165,7 +165,7 @@ export const T = {
   bankTransfer: 'ব্যাংক ট্রান্সফার',
   bankAr: 'بنك',
   accountName: 'হিসাবের নাম',
-  accountNameValue: 'সোনারগাঁও আন-নূর জামে মসজিদ',
+  accountNameValue: 'সোনারগাঁও সরকারবাড়ী জামে মসজিদ',
   accountNo: 'হিসাব নম্বর',
   bankBranch: 'ব্যাংক / শাখা',
   bankBranchValue: 'ইসলামী ব্যাংক · সোনারগাঁও',

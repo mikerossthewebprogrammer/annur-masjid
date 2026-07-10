@@ -1,6 +1,6 @@
-# সোনারগাঁও আন-নূর জামে মসজিদ — Website & Accounting System
+# সোনারগাঁও সরকারবাড়ী জামে মসজিদ — Website & Accounting System
 
-Mobile-first React app for An-Nur Masjid. UI is fully in **Bangla** (Hind Siliguri
+Mobile-first React app for Sonargaon Sarkarbari Jame Masjid. UI is fully in **Bangla** (Hind Siliguri
 font) with **Bengali numerals**; Qur'anic / decorative titles stay in **Arabic**
 (Amiri + Scheherazade New). Rebuilt faithfully from the original design export.
 

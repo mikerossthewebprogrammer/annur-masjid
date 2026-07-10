@@ -31,6 +31,7 @@ type PaymentDraft = { requestId: string; date: string; method: string; reference
 
 const today = () => new Date().toISOString().slice(0, 10)
 const thisYear = new Date().getFullYear()
+const DEFAULT_FAMILY_CONTRIBUTION = 40
 
 const emptyFamily = (): FamilyDraft => ({
   code: '',
@@ -39,7 +40,7 @@ const emptyFamily = (): FamilyDraft => ({
   phone: '',
   address: '',
   frequency: 'monthly',
-  amount: 0,
+  amount: DEFAULT_FAMILY_CONTRIBUTION,
   dueDay: 10,
   startDate: today(),
   active: true,
@@ -125,7 +126,7 @@ export function FamiliesAdmin() {
   }
 
   async function saveFamily() {
-    if (!form || !form.code.trim() || !form.name.trim() || form.amount < 0) {
+    if (!form || !form.code.trim() || !form.name.trim() || form.amount <= 0) {
       setError('পরিবার কোড, নাম এবং সঠিক চাঁদার পরিমাণ দিন।')
       return
     }
@@ -162,7 +163,7 @@ export function FamiliesAdmin() {
         phone: valueAt(row, 'phone'),
         address: valueAt(row, 'address'),
         frequency: valueAt(row, 'frequency').toLowerCase() === 'annual' ? 'annual' : 'monthly',
-        amount: Number(valueAt(row, 'amount')) || 0,
+        amount: Number(valueAt(row, 'amount')) || DEFAULT_FAMILY_CONTRIBUTION,
         dueDay: Number(valueAt(row, 'dueday')) || 10,
         startDate: valueAt(row, 'startdate') || today(),
         active: !['false', '0', 'no', 'inactive'].includes(valueAt(row, 'active').toLowerCase()),
@@ -277,13 +278,16 @@ function FamilyForm({ draft, setDraft, editing, onSave, onClose, busy }: {
   return (
     <section style={{ ...card, padding: 17, marginBottom: 14 }}>
       <SectionHeading title={editing ? 'পরিবার সম্পাদনা' : 'নতুন পরিবার'} />
+      <div style={{ margin: '-2px 0 13px', padding: '9px 11px', borderRadius: 9, background: 'rgba(201,162,39,.09)', color: C.ink2, fontSize: 11.5 }}>
+        চাঁদা পুরো পরিবারের জন্য একবার নির্ধারিত হবে—পরিবারে সদস্য যতজনই থাকুক, পরিমাণ সদস্য সংখ্যা দিয়ে গুণ হবে না।
+      </div>
       <div style={formGrid}>
         <Field label="পরিবার কোড *"><input value={draft.code} onChange={(e) => patch({ code: e.target.value })} placeholder="F-001" style={inputStyle} /></Field>
         <Field label="পরিবারের নাম *"><input value={draft.name} onChange={(e) => patch({ name: e.target.value })} style={inputStyle} /></Field>
         <Field label="পরিবার প্রধান"><input value={draft.headName} onChange={(e) => patch({ headName: e.target.value })} style={inputStyle} /></Field>
         <Field label="ফোন"><input type="tel" value={draft.phone} onChange={(e) => patch({ phone: e.target.value })} style={inputStyle} /></Field>
         <Field label="চাঁদার ধরন"><select value={draft.frequency} onChange={(e) => patch({ frequency: e.target.value as FamilyDraft['frequency'] })} style={inputStyle}><option value="monthly">মাসিক</option><option value="annual">বার্ষিক</option></select></Field>
-        <Field label="প্রতি সময়ের পরিমাণ (৳)"><input type="number" min={0} value={draft.amount || ''} onChange={(e) => patch({ amount: Number(e.target.value) })} style={inputStyle} /></Field>
+        <Field label="পুরো পরিবারের প্রতি সময়ের চাঁদা (৳)"><input type="number" min={1} value={draft.amount || ''} onChange={(e) => patch({ amount: Number(e.target.value) })} style={inputStyle} /></Field>
         <Field label="পরিশোধের শেষ দিন"><input type="number" min={1} max={28} value={draft.dueDay} onChange={(e) => patch({ dueDay: Number(e.target.value) })} style={inputStyle} /></Field>
         <Field label="চাঁদা শুরুর তারিখ"><input type="date" value={draft.startDate} onChange={(e) => patch({ startDate: e.target.value })} style={inputStyle} /></Field>
         <Field label="অবস্থা"><select value={draft.active ? 'yes' : 'no'} onChange={(e) => patch({ active: e.target.value === 'yes' })} style={inputStyle}><option value="yes">সক্রিয়</option><option value="no">নিষ্ক্রিয়</option></select></Field>
@@ -322,7 +326,7 @@ function FamilyDetailView({ family, year, setYear, canManage, onEdit, onRefresh,
           {canManage && <button type="button" onClick={onEdit} style={compactButton}>পরিবার সম্পাদনা</button>}
         </div>
         <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(15,92,74,.08)' }}>
-          <Info label="চাঁদা" value={`${formatTk(family.amount)} / ${family.frequency === 'annual' ? 'বছর' : 'মাস'}`} />
+          <Info label="পুরো পরিবারের চাঁদা" value={`${formatTk(family.amount)} / ${family.frequency === 'annual' ? 'বছর' : 'মাস'}`} />
           <Info label="শেষ দিন" value={`প্রতি সময়ের ${toBn(family.dueDay || 10)} তারিখ`} />
           <Info label="শুরু" value={formatSafeDate(family.startDate)} />
           {family.notes && <Info label="নোট" value={family.notes} />}
@@ -416,7 +420,7 @@ function ContributionSection({ family, year, setYear, canVoid, onRefresh, onErro
   return (
     <>
       <section style={{ ...card, padding: 17 }}>
-        <SectionHeading title="চাঁদার অবস্থা" action={<div style={{ display: 'flex', gap: 8 }}><select aria-label="চাঁদার বছর" value={year} onChange={(e) => setYear(Number(e.target.value))} style={{ ...inputStyle, minHeight: 34, padding: '5px 8px' }}>{yearOptions().map((value) => <option key={value}>{value}</option>)}</select><button type="button" onClick={() => setShowPayment((value) => !value)} style={primaryBtn}>+ পেমেন্ট রেকর্ড</button></div>} />
+        <SectionHeading title="পরিবারের চাঁদার অবস্থা" action={<div style={{ display: 'flex', gap: 8 }}><select aria-label="চাঁদার বছর" value={year} onChange={(e) => setYear(Number(e.target.value))} style={{ ...inputStyle, minHeight: 34, padding: '5px 8px' }}>{yearOptions().map((value) => <option key={value}>{value}</option>)}</select><button type="button" onClick={() => setShowPayment((value) => !value)} style={primaryBtn}>+ পেমেন্ট রেকর্ড</button></div>} />
         {showPayment && (
           <div style={{ padding: 13, borderRadius: 10, background: 'rgba(15,92,74,.045)', marginBottom: 14 }}>
             <div style={{ fontSize: 12.5, fontWeight: 800, color: C.green, marginBottom: 10 }}>যে মাস/বছরের জন্য পেমেন্ট, সেগুলো বেছে প্রতিটির বরাদ্দ লিখুন</div>
@@ -494,7 +498,7 @@ function printReceipt(family: FamilyDetail, payment: ContributionPayment) {
   const popup = window.open('', '_blank', 'width=720,height=780')
   if (!popup) return alert('রসিদ খুলতে ব্রাউজারের পপ-আপ অনুমতি দিন।')
   const allocations = payment.allocations.map((item) => `<tr><td>${escapeHtml(item.periodKey)}</td><td style="text-align:right">${escapeHtml(formatTk(item.amount))}</td></tr>`).join('')
-  popup.document.write(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>রসিদ ${escapeHtml(payment.id)}</title><style>body{font-family:system-ui,sans-serif;color:#26271f;margin:40px}h1{color:#0f5c4a;margin-bottom:4px}.meta{color:#666;font-size:13px}table{width:100%;border-collapse:collapse;margin:25px 0}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}.total{font-size:20px;font-weight:800;text-align:right}.footer{margin-top:60px;border-top:1px solid #aaa;padding-top:10px}@media print{button{display:none}}</style></head><body><h1>সোনারগাঁও আন-নূর জামে মসজিদ</h1><div class="meta">পারিবারিক চাঁদার রসিদ · #${escapeHtml(payment.id)}</div><p><strong>পরিবার:</strong> ${escapeHtml(family.name)} (${escapeHtml(family.code)})<br><strong>তারিখ:</strong> ${escapeHtml(formatSafeDate(payment.date))}<br><strong>পদ্ধতি:</strong> ${escapeHtml(methodLabel(payment.method))}${payment.reference ? `<br><strong>রেফারেন্স:</strong> ${escapeHtml(payment.reference)}` : ''}</p><table><thead><tr><th>সময়কাল</th><th style="text-align:right">পরিমাণ</th></tr></thead><tbody>${allocations}</tbody></table><div class="total">মোট: ${escapeHtml(formatTk(payment.amount))}</div>${payment.note ? `<p><strong>নোট:</strong> ${escapeHtml(payment.note)}</p>` : ''}<div class="footer">আদায়কারীর স্বাক্ষর</div><button onclick="window.print()">প্রিন্ট করুন</button></body></html>`)
+  popup.document.write(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>রসিদ ${escapeHtml(payment.id)}</title><style>body{font-family:system-ui,sans-serif;color:#26271f;margin:40px}h1{color:#0f5c4a;margin-bottom:4px}.meta{color:#666;font-size:13px}table{width:100%;border-collapse:collapse;margin:25px 0}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}.total{font-size:20px;font-weight:800;text-align:right}.footer{margin-top:60px;border-top:1px solid #aaa;padding-top:10px}@media print{button{display:none}}</style></head><body><h1>সোনারগাঁও সরকারবাড়ী জামে মসজিদ</h1><div class="meta">পারিবারিক চাঁদার রসিদ · #${escapeHtml(payment.id)}</div><p><strong>পরিবার:</strong> ${escapeHtml(family.name)} (${escapeHtml(family.code)})<br><strong>তারিখ:</strong> ${escapeHtml(formatSafeDate(payment.date))}<br><strong>পদ্ধতি:</strong> ${escapeHtml(methodLabel(payment.method))}${payment.reference ? `<br><strong>রেফারেন্স:</strong> ${escapeHtml(payment.reference)}` : ''}</p><table><thead><tr><th>সময়কাল</th><th style="text-align:right">পরিমাণ</th></tr></thead><tbody>${allocations}</tbody></table><div class="total">মোট: ${escapeHtml(formatTk(payment.amount))}</div>${payment.note ? `<p><strong>নোট:</strong> ${escapeHtml(payment.note)}</p>` : ''}<div class="footer">আদায়কারীর স্বাক্ষর</div><button onclick="window.print()">প্রিন্ট করুন</button></body></html>`)
   popup.document.close()
   popup.focus()
 }

@@ -54,7 +54,7 @@ export function Login() {
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <div style={{ fontFamily: F.arabicHead, color: C.goldInk, fontSize: 22, direction: 'rtl' }}>مسجد النور</div>
+          <div style={{ fontFamily: F.ui, color: C.goldInk, fontSize: 20, fontWeight: 700 }}>{T.masjidNameBn}</div>
           <div style={{ fontFamily: F.ui, fontSize: 20, fontWeight: 700, color: C.green, marginTop: 2 }}>{T.loginTitle}</div>
           <div style={{ fontSize: 12, color: C.muted }}>{T.loginSubtitle}</div>
         </div>

@@ -8,6 +8,13 @@ function dueDate(year, month, dueDay) {
   return `${year}-${String(month).padStart(2, '0')}-${String(Math.min(Math.max(1, Number(dueDay) || 1), lastDay)).padStart(2, '0')}`
 }
 
+function dueDateNotBeforeStart(calculatedDueDate, startDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate || '')) return calculatedDueDate
+  return calculatedDueDate < startDate && calculatedDueDate.slice(0, 7) === startDate.slice(0, 7)
+    ? startDate
+    : calculatedDueDate
+}
+
 export function generateContributionPeriods({ frequency, year, amount, startDate = null, dueDay = 1 }) {
   const numericYear = Number(year)
   const numericAmount = Number(amount)
@@ -28,10 +35,11 @@ export function generateContributionPeriods({ frequency, year, amount, startDate
 
   if (frequency === 'annual') {
     const startMonth = startDate && /^\d{4}-\d{2}-\d{2}$/.test(startDate) ? Number(startDate.slice(5, 7)) : 1
+    const calculatedDueDate = dueDate(numericYear, startMonth, dueDay)
     return [{
       period_key: String(numericYear),
       label: String(numericYear),
-      due_date: dueDate(numericYear, startMonth, dueDay),
+      due_date: dueDateNotBeforeStart(calculatedDueDate, startDate),
       expected: numericAmount,
     }]
   }
@@ -42,7 +50,7 @@ export function generateContributionPeriods({ frequency, year, amount, startDate
     return {
       period_key: `${numericYear}-${paddedMonth}`,
       label: `${name} ${numericYear}`,
-      due_date: dueDate(numericYear, month, dueDay),
+      due_date: dueDateNotBeforeStart(dueDate(numericYear, month, dueDay), startDate),
       expected: numericAmount,
     }
   }).filter((_period, index) => index + 1 >= startsInYear)

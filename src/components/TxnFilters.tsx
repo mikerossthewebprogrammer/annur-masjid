@@ -4,9 +4,11 @@ import type { TxnType } from '../data/transactions'
 
 export type RangeMode = 'all' | 'month' | 'date' | 'custom'
 export type TypeFilter = 'all' | TxnType
+export type SourceFilter = 'all' | 'family' | 'general'
 
 export interface FilterState {
   type: TypeFilter
+  source: SourceFilter
   rangeMode: RangeMode
   month: string // 'YYYY-MM'
   date: string // 'YYYY-MM-DD'
@@ -42,11 +44,13 @@ export function TxnFilters({
   onChange,
   months,
   onReset,
+  showSourceFilter = false,
 }: {
   value: FilterState
   onChange: (patch: Partial<FilterState>) => void
   months: string[]
   onReset: () => void
+  showSourceFilter?: boolean
 }) {
   return (
     <div
@@ -91,6 +95,17 @@ export function TxnFilters({
           {T.typeOut}
         </button>
       </div>
+
+      {showSourceFilter && (
+        <>
+          <span style={fieldLabel}>লেনদেনের উৎস</span>
+          <div style={{ display: 'flex', gap: 7, marginBottom: 14, flexWrap: 'wrap' }}>
+            <button style={chip(value.source === 'all')} onClick={() => onChange({ source: 'all' })}>সব</button>
+            <button style={chip(value.source === 'family')} onClick={() => onChange({ source: 'family' })}>পারিবারিক চাঁদা</button>
+            <button style={chip(value.source === 'general')} onClick={() => onChange({ source: 'general' })}>অন্যান্য লেনদেন</button>
+          </div>
+        </>
+      )}
 
       {/* Range mode */}
       <span style={fieldLabel}>{T.filterRange}</span>

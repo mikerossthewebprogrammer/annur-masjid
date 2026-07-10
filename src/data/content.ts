@@ -10,13 +10,30 @@ export const prayers = [
   { name: 'এশা', ar: 'العشاء', period: 'রাত', time: '7:50', note: 'ইকামত ৮:১০' },
 ]
 
-export const members = [
-  { role: 'সহ-সভাপতি', name: T.tba, ar: 'ن' },
-  { role: 'কোষাধ্যক্ষ', name: T.tba, ar: 'خ' },
-  { role: 'যুগ্ম সম্পাদক', name: T.tba, ar: 'م' },
-  { role: 'ইমাম', name: T.tba, ar: 'إ' },
-  { role: 'মুয়াজ্জিন', name: T.tba, ar: 'ؤ' },
-  { role: 'কার্যনির্বাহী সদস্য', name: T.tba, ar: 'ع' },
+export const committeeLeadership = [
+  { role: T.president, name: 'মোঃ রেজাউল করিম তালুকদার', order: '০১' },
+  { role: T.secretary, name: 'মোঃ জাহাঙ্গীর আলম', order: '০২' },
+  { role: T.treasurer, name: 'ইশতিয়াক আহমেদ তালুকদার', order: '০৩' },
+]
+
+export const committeeMembers = [
+  'ইসরাফিল ফকির বাড়ি',
+  'বসির উদ্দিন তালুকদার',
+  'সুরুজ তালুকদার',
+  'ইসরাফিল তালুকদার সরকার বাড়ি',
+  'সজল তালুকদার',
+  'মোহাম্মদ ওয়াহিদ তালুকদার অপু',
+  'আনোয়ার হোসেন',
+  'শামীম তালুকদার',
+  'জুলহাস',
+  'সোহরাব',
+  'আজহার তালুকদার',
+  'শফিউল',
+  'মনসুর তালুকদার',
+  'মিলন তালুকদার',
+  'মন্নেছ আলী',
+  'মুসলেম উদ্দিন তালুকদার',
+  'মাহফুজ তালুকদার',
 ]
 
 export const guidelines = [

@@ -31,6 +31,28 @@ test('generates one annual period using the plan start month and due day', () =>
   }])
 })
 
+test('never makes the first monthly or annual due date earlier than the plan start date', () => {
+  const monthly = generateContributionPeriods({
+    frequency: 'monthly',
+    year: 2026,
+    amount: 40,
+    dueDay: 10,
+    startDate: '2026-07-20',
+  })
+  const annual = generateContributionPeriods({
+    frequency: 'annual',
+    year: 2026,
+    amount: 40,
+    dueDay: 10,
+    startDate: '2026-12-31',
+  })
+
+  assert.equal(monthly[0].period_key, '2026-07')
+  assert.equal(monthly[0].due_date, '2026-07-20')
+  assert.equal(monthly[1].due_date, '2026-08-10')
+  assert.equal(annual[0].due_date, '2026-12-31')
+})
+
 test('calculates partial payment status and outstanding amount', () => {
   assert.deepEqual(calculatePeriodSummary(100, 40), {
     expected: 100,

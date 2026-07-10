@@ -75,7 +75,7 @@ test('records a partial family payment exactly once, preserves its plan, and voi
     })
     assert.equal(retryResponse.status, 200)
     assert.equal(database.prepare('SELECT COUNT(*) AS n FROM contribution_payments').get().n, 1)
-    assert.equal(database.prepare("SELECT COUNT(*) AS n FROM transactions WHERE source_type='contribution'").get().n, 1)
+    assert.equal(database.prepare("SELECT COUNT(*) AS n FROM transactions WHERE source_type IN ('contribution','family_contribution')").get().n, 1)
 
     const detail = await (await request(`/api/families/${family.id}?year=2026`)).json()
     assert.equal(detail.family.periods[0].paid, 40)
@@ -98,6 +98,62 @@ test('records a partial family payment exactly once, preserves its plan, and voi
     assert.equal(voidResponse.status, 200)
     assert.ok(database.prepare('SELECT voided_at FROM contribution_payments WHERE id=?').get(payment.id).voided_at)
     assert.ok(database.prepare('SELECT voided_at FROM transactions WHERE payment_id=?').get(payment.id).voided_at)
+  })
+})
+
+test('charges one family fee regardless of member count and separates its cash transaction from donations', async () => {
+  await withServer(async ({ request }) => {
+    const familyResponse = await request('/api/families', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Karim Family', frequency: 'monthly', amount: 40, dueDay: 10, startDate: '2026-07-01' }),
+    })
+    assert.equal(familyResponse.status, 201)
+    const family = (await familyResponse.json()).family
+
+    for (const name of ['Parent', 'Child One', 'Child Two']) {
+      const memberResponse = await request(`/api/families/${family.id}/members`, {
+        method: 'POST', body: JSON.stringify({ name }),
+      })
+      assert.equal(memberResponse.status, 201)
+    }
+
+    const beforePayment = await (await request('/api/admin/overview?year=2026&month=7')).json()
+    assert.equal(beforePayment.activeFamilies, 1)
+    assert.equal(beforePayment.expected, 40)
+    assert.equal(beforePayment.outstanding, 40)
+
+    const paymentResponse = await request(`/api/families/${family.id}/payments`, {
+      method: 'POST',
+      body: JSON.stringify({
+        requestId: 'family-level-payment-1',
+        date: '2026-07-15',
+        amount: 40,
+        allocations: [{ periodKey: '2026-07', amount: 40 }],
+      }),
+    })
+    assert.equal(paymentResponse.status, 201)
+
+    await request('/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({
+        date: '2026-07-16', type: 'in', category: 'সাধারণ অনুদান', desc: 'Donation', by: 'Donor', amount: 100,
+      }),
+    })
+
+    const overview = await (await request('/api/admin/overview?year=2026&month=7')).json()
+    assert.equal(overview.expected, 40)
+    assert.equal(overview.collected, 40)
+    assert.equal(overview.outstanding, 0)
+    assert.equal(overview.monthIncome, 140)
+    assert.equal(overview.monthFamilyContributions, 40)
+    assert.equal(overview.monthOtherIncome, 100)
+
+    const ledger = await (await request('/api/admin/transactions')).json()
+    const familyTransactions = ledger.transactions.filter((transaction) => transaction.sourceType === 'family_contribution')
+    assert.equal(familyTransactions.length, 1)
+    assert.equal(familyTransactions[0].familyId, family.id)
+    assert.equal(familyTransactions[0].category, 'পারিবারিক চাঁদা')
+    assert.equal(familyTransactions[0].amount, 40)
   })
 })
 

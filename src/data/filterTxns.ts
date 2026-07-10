@@ -1,4 +1,4 @@
-import type { Txn } from './transactions'
+import { isFamilyContributionTxn, type Txn } from './transactions'
 import type { FilterState } from '../components/TxnFilters'
 
 /**
@@ -10,6 +10,10 @@ import type { FilterState } from '../components/TxnFilters'
 export function matchesFilter(t: Txn, f: FilterState): boolean {
   // Type
   if (f.type !== 'all' && t.type !== f.type) return false
+
+  const isFamilyContribution = isFamilyContributionTxn(t)
+  if (f.source === 'family' && !isFamilyContribution) return false
+  if (f.source === 'general' && isFamilyContribution) return false
 
   // Range
   if (f.rangeMode === 'month' && f.month) {

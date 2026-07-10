@@ -125,6 +125,8 @@ export interface OverviewData {
   currentBalance: number
   monthIncome: number
   monthExpense: number
+  monthFamilyContributions: number
+  monthOtherIncome: number
   activeFamilies: number
   expected: number
   collected: number

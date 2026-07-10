@@ -77,7 +77,7 @@ export function OverviewAdmin({ onOpenTransactions, onOpenFamilies }: { onOpenTr
       <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'space-between', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
         <div>
           <h1 style={{ margin: 0, color: C.green, fontFamily: F.ui, fontSize: 21 }}>হিসাবের সারসংক্ষেপ</h1>
-          <div style={{ marginTop: 3, color: C.muted, fontSize: 12 }}>মাসভিত্তিক আয়, ব্যয় ও পরিবারের চাঁদা</div>
+          <div style={{ marginTop: 3, color: C.muted, fontSize: 12 }}>মাসভিত্তিক নগদ আয়-ব্যয় এবং আলাদা পারিবারিক চাঁদার হিসাব</div>
         </div>
         <div style={{ display: 'flex', gap: 9, alignItems: 'end', flexWrap: 'wrap' }}>
           <label style={{ color: C.muted, fontSize: 11, fontWeight: 700 }}>
@@ -101,11 +101,13 @@ export function OverviewAdmin({ onOpenTransactions, onOpenFamilies }: { onOpenTr
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(165px,1fr))', gap: 11, margin: error ? '14px 0 20px' : '0 0 20px' }}>
             <Kpi label="বর্তমান স্থিতি" value={`${data.currentBalance < 0 ? '− ' : ''}${formatTk(data.currentBalance)}`} tone={data.currentBalance >= 0 ? C.green : C.danger} />
-            <Kpi label={`${formatMonthBn(month)} আয়`} value={formatTk(data.monthIncome)} tone={C.green} />
+            <Kpi label={`${formatMonthBn(month)} মোট নগদ আয়`} value={formatTk(data.monthIncome)} tone={C.green} />
             <Kpi label={`${formatMonthBn(month)} ব্যয়`} value={formatTk(data.monthExpense)} tone={C.danger} />
+            <Kpi label={`${formatMonthBn(month)} পারিবারিক চাঁদা নগদ`} value={formatTk(data.monthFamilyContributions)} tone={C.green} />
+            <Kpi label={`${formatMonthBn(month)} অন্যান্য আয়`} value={formatTk(data.monthOtherIncome)} tone={C.green} />
             <Kpi label="সক্রিয় পরিবার" value={`${toBn(data.activeFamilies)} টি`} />
-            <Kpi label="প্রত্যাশিত চাঁদা" value={formatTk(data.expected)} />
-            <Kpi label="আদায় হয়েছে" value={formatTk(data.collected)} tone={C.green} />
+            <Kpi label={`${formatMonthBn(month)} প্রত্যাশিত পারিবারিক চাঁদা`} value={formatTk(data.expected)} />
+            <Kpi label="নির্ধারিত সময়ের জন্য আদায়" value={formatTk(data.collected)} tone={C.green} />
             <Kpi label="বকেয়া" value={formatTk(data.outstanding)} tone={data.outstanding > 0 ? C.danger : C.green} />
             <Kpi label="আদায়ের হার" value={`${toBn(Math.round(data.collectionRate))}%`} tone={data.collectionRate >= 80 ? C.green : C.goldInk} />
             <Kpi label="বকেয়া ঋণ" value={formatTk(data.loanDue || 0)} tone={(data.loanDue || 0) > 0 ? C.goldInk : C.green} />

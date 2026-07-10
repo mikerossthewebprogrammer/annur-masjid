@@ -18,6 +18,10 @@ export interface Txn {
   paymentId?: string | number | null
 }
 
+export function isFamilyContributionTxn(transaction: Pick<Txn, 'sourceType'>): boolean {
+  return transaction.sourceType === 'family_contribution' || transaction.sourceType === 'contribution'
+}
+
 // Spans Jan–Jul 2026 so month / date / custom-range filtering is meaningful.
 export const transactions: Txn[] = [
   { id: 't34', date: '2026-07-08', type: 'in', category: 'জুমার সংগ্রহ', desc: 'জুমার সংগ্রহ', by: 'জামাত', amount: 12450 },

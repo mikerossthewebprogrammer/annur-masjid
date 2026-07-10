@@ -1,12 +1,9 @@
 import { C, F } from '../theme'
-import { T, toBn, formatTk } from '../i18n'
-import { activities, projectRaised, projectGoal } from '../data/content'
+import { T } from '../i18n'
+import { activities } from '../data/content'
 import { SectionHeading } from '../components/SectionHeading'
-import type { Screen } from '../types'
 
-export function Activities({ go }: { go: (s: Screen) => void }) {
-  const pct = Math.round((projectRaised / projectGoal) * 100)
-
+export function Activities() {
   return (
     <div style={{ animation: 'fadeUp .25s ease' }}>
       <div className="screen-pad">
@@ -98,31 +95,44 @@ export function Activities({ go }: { go: (s: Screen) => void }) {
           <div style={{ fontSize: 12.5, color: 'rgba(246,240,226,.78)', lineHeight: 1.55, maxWidth: 560, margin: '0 auto' }}>
             {T.projectDesc}
           </div>
-          <div style={{ margin: '13px auto 0', maxWidth: 560, height: 9, borderRadius: 20, background: 'rgba(0,0,0,.25)', overflow: 'hidden' }}>
-            <div style={{ width: `${pct}%`, height: '100%', background: 'linear-gradient(90deg,#c9a227,#e8cf82)' }} />
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, margin: '6px auto 0', maxWidth: 560, color: 'rgba(246,240,226,.82)' }}>
-            <span>{T.raised(formatTk(projectRaised))}</span>
-            <span>{T.goal(formatTk(projectGoal))}</span>
-          </div>
-          <button
-            onClick={() => go('donate')}
+          <div
             style={{
-              marginTop: 14,
-              background: C.gold,
-              color: C.greenDeep,
-              border: 'none',
-              borderRadius: 10,
-              padding: '11px 24px',
-              fontWeight: 800,
-              fontSize: 14,
-              cursor: 'pointer',
-              fontFamily: F.ui,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              maxWidth: 560,
+              margin: '16px auto 0',
+              padding: '13px 15px',
+              textAlign: 'left',
+              border: '1px solid rgba(232,207,130,.34)',
+              borderRadius: 12,
+              background: 'rgba(246,240,226,.08)',
             }}
           >
-            {T.contributeNow}
-          </button>
-          <div style={{ fontSize: 10, marginTop: 6, color: 'rgba(246,240,226,.6)' }}>{toBn(pct)}% সম্পন্ন</div>
+            <span
+              aria-hidden="true"
+              style={{
+                width: 34,
+                height: 34,
+                flex: 'none',
+                display: 'grid',
+                placeItems: 'center',
+                border: '1px solid rgba(232,207,130,.6)',
+                borderRadius: '50%',
+                color: C.goldSoft,
+                fontSize: 17,
+              }}
+            >
+              ◷
+            </span>
+            <span>
+              <strong style={{ display: 'block', color: C.goldSoft, fontSize: 13 }}>{T.fundraisingNotStarted}</strong>
+              <span style={{ display: 'block', marginTop: 2, color: 'rgba(246,240,226,.67)', fontSize: 11.5, lineHeight: 1.45 }}>
+                {T.fundraisingStatusDesc}
+              </span>
+            </span>
+          </div>
+          <div style={{ fontSize: 10.5, marginTop: 10, color: 'rgba(246,240,226,.56)' }}>{T.projectDetailsComing}</div>
         </div>
       </div>
     </div>

@@ -56,9 +56,6 @@ export const menuItems = [
 
 export const amountPresets = [500, 1000, 2500, 5000, 10000]
 
-export const projectRaised = 620000
-export const projectGoal = 1000000
-
 // Headline figures for the Accounts balance hero.
 export const balance = 184600
 export const loanDue = 40000

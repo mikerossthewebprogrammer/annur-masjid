@@ -37,6 +37,175 @@ a:hover { color: #b8912e; }
 
 button { font-family: inherit; }
 
+.location-map {
+  position: relative;
+  height: 208px;
+  overflow: hidden;
+  color: var(--green-deep);
+  background: #dce7d9;
+  isolation: isolate;
+}
+
+.location-map::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1001;
+  pointer-events: none;
+  border-bottom: 1px solid rgba(184, 145, 46, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(10, 64, 52, 0.08), inset 0 -24px 40px rgba(10, 64, 52, 0.08);
+}
+
+.location-map__canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.location-map__note,
+.location-map__action {
+  position: absolute;
+  z-index: 1100;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(10, 64, 52, 0.12);
+  background: rgba(255, 253, 246, 0.92);
+  box-shadow: 0 5px 16px rgba(10, 64, 52, 0.1);
+  backdrop-filter: blur(5px);
+}
+
+.location-map__note {
+  top: 12px;
+  right: 12px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: #786329;
+  font-size: 10px;
+  pointer-events: none;
+}
+
+.location-map__action {
+  right: 12px;
+  bottom: 12px;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  color: var(--green-deep);
+  font-size: 11px;
+  font-weight: 700;
+  transition: background 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.location-map__action svg { width: 14px; height: 14px; }
+.location-map__action:hover {
+  color: #fffdf6;
+  background: var(--green-deep);
+  transform: translateY(-2px);
+}
+
+.location-map .leaflet-control-zoom {
+  border: 0;
+  margin: 12px 0 0 12px;
+  box-shadow: 0 5px 16px rgba(10, 64, 52, 0.15);
+}
+
+.location-map .leaflet-control-zoom a {
+  color: var(--green-deep);
+  background: rgba(255, 253, 246, 0.94);
+  border-color: rgba(10, 64, 52, 0.12);
+}
+
+.location-map .leaflet-control-zoom a:hover {
+  color: #fffdf6;
+  background: var(--green-deep);
+}
+
+.location-map .leaflet-control-attribution {
+  padding: 2px 5px;
+  color: #55635a;
+  background: rgba(255, 253, 246, 0.82);
+  font: 8px/1.25 system-ui, sans-serif;
+}
+
+.masjid-map-marker {
+  position: relative;
+  border: 0;
+  background: transparent;
+}
+
+.masjid-map-marker__pulse {
+  position: absolute;
+  left: 5px;
+  top: 13px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: rgba(201, 162, 39, 0.38);
+  animation: mapPulse 2.8s ease-out infinite;
+}
+
+.masjid-map-marker__pin {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 8px;
+  border: 4px solid var(--gold-soft);
+  border-radius: 50% 50% 50% 4px;
+  color: var(--green);
+  background: var(--green-deep);
+  box-shadow: 0 8px 18px rgba(10, 64, 52, 0.3);
+  transform: rotate(-45deg) scale(.82);
+}
+
+.masjid-map-marker__pin::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: #fffdf6;
+}
+
+.masjid-map-marker__pin svg {
+  position: relative;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: rotate(45deg);
+}
+
+.masjid-map-marker__pin .masjid-map-marker__moon {
+  fill: var(--gold);
+  stroke: none;
+}
+
+.location-map .masjid-map-tooltip {
+  padding: 7px 11px;
+  color: var(--gold-soft);
+  background: var(--green-deep);
+  border: 1px solid rgba(232, 207, 130, 0.7);
+  border-radius: 9px;
+  box-shadow: 0 7px 18px rgba(10, 64, 52, 0.2);
+  font-family: 'SolaimanLipi', 'Hind Siliguri', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.location-map .masjid-map-tooltip::before {
+  border-top-color: var(--green-deep);
+}
+
+@keyframes mapPulse {
+  0%, 35% { opacity: 0.24; transform: scale(0.72); }
+  75%, 100% { opacity: 0; transform: scale(1.35); }
+}
+
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
@@ -120,6 +289,12 @@ button { font-family: inherit; }
   .hero { padding: 56px 40px 48px; }
   .hero-name { font-size: 40px; }
   .section-title { font-size: 21px; }
+  .location-map { height: 230px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .location-map__action { transition: none; }
+  .masjid-map-marker__pulse { animation: none; }
 }
 
 /* Filter panel controls */

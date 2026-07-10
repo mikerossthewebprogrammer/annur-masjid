@@ -26,7 +26,7 @@ export default function PublicSite() {
 
       <main style={{ flex: 1 }}>
         {screen === 'home' && <Home />}
-        {screen === 'activities' && <Activities go={go} />}
+        {screen === 'activities' && <Activities />}
         {screen === 'accounts' && <Accounts />}
         {screen === 'donate' && <Donate />}
       </main>

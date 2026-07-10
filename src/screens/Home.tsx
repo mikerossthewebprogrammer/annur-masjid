@@ -3,6 +3,7 @@ import { C, F } from '../theme'
 import { T, toBn } from '../i18n'
 import { prayers as defaultPrayers, members, guidelines } from '../data/content'
 import { SectionHeading } from '../components/SectionHeading'
+import { LocationMap } from '../components/LocationMap'
 import { api } from '../api'
 
 export function Home() {
@@ -266,22 +267,7 @@ export function Home() {
               boxShadow: '0 6px 18px rgba(15,92,74,.06)',
             }}
           >
-            <div
-              style={{
-                height: 130,
-                background: C.greenDeep,
-                backgroundImage:
-                  'linear-gradient(45deg,rgba(201,162,39,.14) 25%,transparent 25%,transparent 75%,rgba(201,162,39,.14) 75%)',
-                backgroundSize: '22px 22px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'rgba(232,207,130,.85)',
-                fontSize: 11,
-              }}
-            >
-              {T.mapPlaceholder}
-            </div>
+            <LocationMap />
             <div style={{ padding: '14px 16px', fontSize: 13, lineHeight: 1.8, color: C.ink2 }}>
               <div>
                 <strong style={{ color: C.green }}>{T.addressLabel}:</strong> {T.addressValue}

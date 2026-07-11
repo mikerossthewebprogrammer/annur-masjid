@@ -11,6 +11,7 @@
     "dev": "node --watch index.js",
     "migrate": "node database/migrate.js",
     "backup": "node cli/backup.js",
+    "restore": "node cli/restore.js",
     "test": "node --test"
   },
   "dependencies": {

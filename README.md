@@ -18,10 +18,9 @@ npm run dev                                # http://localhost:5173  (proxies /ap
 npm run build                              # typecheck + production build → dist/
 ```
 
-On the API's first start it prints a seeded admin login. Local development defaults to
-`admin` / `admin123`; set `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and `JWT_SECRET` before
-the first production start. By default SQLite lives at `server/data.sqlite`; production
-must set `DB_PATH` to a persistent mounted path (see [Production data safety](#production-data-safety)).
+Local development can seed a disposable admin account. Production never creates, seeds, or
+silently replaces a missing database: it fails closed unless `DB_PATH` points to the existing,
+valid SQLite database on the Railway volume. See [Production data safety](#production-data-safety).
 
 ## Screens
 
@@ -56,9 +55,11 @@ Filtered totals (income / expense / net) and a result count recompute live.
 ## Dashboard
 
 Behind login at `/login` → `/dashboard`. Reached from the public menu ("লগইন" /
-"ড্যাশবোর্ড"). Backend: `server/` — Express + SQLite (better-sqlite3) + bcrypt + JWT.
+"ড্যাশবোর্ড"). Backend: `server/` — Express + SQLite (better-sqlite3) with revocable
+server-side sessions.
 
-- **Auth:** username/password (no email). JWT in `localStorage`, 12h expiry.
+- **Auth:** username/password (no email), opaque `HttpOnly` cookie sessions, in-memory
+  session-bound CSRF proofs, durable throttling/lockout, and administrator TOTP MFA.
 - **Roles:** `admin` manages users and protected accounting records; `editor` can perform
   permitted day-to-day data entry. Last active admin can't be demoted/disabled (lockout guard).
 - **Tabs:** Overview, Transactions, Families, Prayer times, Users, and Audit.
@@ -72,7 +73,8 @@ Behind login at `/login` → `/dashboard`. Reached from the public menu ("লগ
 - **Audit:** records protected accounting changes for accountability.
 - Public **Accounts** page + **Home** prayer times now read from the API (live shared data).
 
-API: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/password`;
+API: `POST /api/auth/login`, `GET /api/auth/session`, `POST /api/auth/logout`,
+MFA enrollment/challenge/step-up routes, and `POST /api/auth/password`;
 `GET/POST/PATCH /api/users` (admin); transaction, family, contribution, report, backup,
 and audit APIs (protected as appropriate); `GET /api/prayer-times` (public), `PUT` (auth).
 
@@ -95,8 +97,9 @@ dashboard data. The public ledger omits those identities, while public finance t
 include every non-voided cash transaction. Reminder logging is an internal record only—it
 does not send SMS or email.
 
-Admins can export family/accounting data as CSV, print payment receipts, download JSON
-backups, and use the audit view to see who changed protected records.
+Admins can export CSV reports, print payment receipts, create a step-up-protected portable
+pseudonymized JSON export, and use the audit view to see who changed protected records. The
+portable export is not a complete disaster-recovery backup.
 
 ## Production data safety
 
@@ -104,26 +107,62 @@ SQLite is safe for this deployment only when the database file is stored on a pe
 Railway volume. The repository cannot declare that volume in `railway.json`; configure it in
 the Railway dashboard for the same service that runs the API:
 
-1. Add a Railway volume and mount it at `/data`.
-2. Set `DB_PATH=/data/data.sqlite` in the service variables.
-3. Set a long random `JWT_SECRET`, plus non-default `ADMIN_USERNAME` and
-   `ADMIN_PASSWORD`, **before the first production start**. The bootstrap admin variables
-   create the initial account in a new database; they do not replace an existing admin.
-4. Deploy, create a small test record, restart/redeploy the service, and confirm the record
-   remains before entering real accounting data.
-5. Enable Railway daily, weekly, and monthly volume backups and use the snapshot-gated
+1. Mount the dedicated Railway volume at `/data` and set `DB_PATH=/data/data.sqlite`.
+2. Keep exactly one service replica. The container holds a full-lifecycle advisory lock and
+   starts only after production preflight and exclusive migrations succeed.
+3. Enable Railway daily, weekly, and monthly volume backups and use the snapshot-gated
    production workflow before deployments, schema changes, and imports. Follow the
    [Railway backup and production gate runbook](docs/operations/railway-backups.md).
+4. Run encrypted daily snapshots and Litestream with separate AWS identities and separate
+   S3/KMS stores. Never configure generic AWS credentials in Railway.
+5. Prove both encrypted-snapshot and Litestream timestamp recovery into isolated paths before
+   relying on them. Never casually copy the live SQLite/WAL files.
 
-The repository includes reviewable AWS recovery infrastructure at
-`infra/aws/backup-stack.yaml`. It prepares separate immutable snapshot and Litestream
-stores, least-privilege runtime identities, external verification/recovery roles, CloudTrail
-visibility, and configurable alert/dead-man plumbing. The template creates no access keys,
-alert subscriptions, or live cloud resources by itself. Do not treat the browser JSON export
-as a disaster-recovery backup.
+The reviewable AWS stack at `infra/aws/backup-stack.yaml` defines immutable snapshot and
+Litestream stores, separate snapshot/replication/alert identities, external verifier/recovery
+roles, CloudTrail, SNS, and a gated dead-man alarm. Governance Object Lock is intentional;
+Compliance mode remains disabled until policy approval and restore evidence exist.
 
 Do not point `DB_PATH` at the repository or another ephemeral filesystem path in production.
 A deployment can replace ephemeral files even when the application itself starts normally.
+
+### Production variables by purpose
+
+Configure values in the deployment secret store; only names belong in the repository.
+
+- Runtime/database: `NODE_ENV`, `DB_PATH`, `RAILWAY_VOLUME_MOUNT_PATH`, `PORT`,
+  `TRUST_PROXY_HOPS`, `APP_ORIGIN`, `ALLOWED_ORIGINS`.
+- Sessions/auth rollout: `SESSION_CSRF_SECRET`, `SESSION_IDLE_TTL_SECONDS`,
+  `SESSION_ABSOLUTE_TTL_SECONDS`, `AUTH_ACCEPT_LEGACY_BEARER`, `JWT_SECRET`,
+  `PASSWORD_ARGON2_WRITES`.
+- MFA/export: `MFA_ENFORCEMENT_MODE`, `MFA_KEYRING_JSON`, `MFA_ACTIVE_KEY_VERSION`,
+  `MFA_ISSUER`, `STEP_UP_TTL_SECONDS`, `PORTABLE_EXPORT_PSEUDONYM_KEY`.
+- Encrypted snapshots: `BACKUP_ENABLED`, `BACKUP_AWS_ACCESS_KEY_ID`,
+  `BACKUP_AWS_SECRET_ACCESS_KEY`, `BACKUP_S3_BUCKET`, `BACKUP_KMS_KEY_ID`,
+  `BACKUP_S3_KMS_KEY_ID`, `BACKUP_TEMP_ROOT`.
+- Litestream: `LITESTREAM_REPLICA_URL`, `LITESTREAM_AWS_ACCESS_KEY_ID`,
+  `LITESTREAM_AWS_SECRET_ACCESS_KEY`, `LITESTREAM_MAX_LAG_SECONDS`,
+  `LITESTREAM_MONITOR_INTERVAL_MS`.
+- Alerts/HTTP: `ALERT_AWS_ACCESS_KEY_ID`, `ALERT_AWS_SECRET_ACCESS_KEY`,
+  `ALERT_AWS_REGION`, `BACKUP_ALERT_SNS_TOPIC_ARN`, `BACKUP_CLOUDWATCH_NAMESPACE`,
+  `BACKUP_ALERT_WEBHOOK_URL`, `CSP_MODE`, `HTTPS_ENFORCED`.
+
+Start MFA in `grace`, CSP in `report-only`, and bearer compatibility in the explicit expand
+phase. Move to required/enforced/cookie-only only after the corresponding rollout gates in the
+operations runbook are signed off.
+
+## Verification and operations
+
+```bash
+npm --prefix server test
+npm run test:infra
+npm run build
+```
+
+- [Backup and security operations](docs/operations/backup-and-security-runbook.md)
+- [Incident recovery](docs/operations/incident-recovery.md)
+- [SQLite and Litestream restore](docs/operations/sqlite-restore.md)
+- [Quarterly restore checklist](docs/operations/quarterly-restore-checklist.md)
 
 ## i18n
 

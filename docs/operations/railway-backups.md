@@ -34,7 +34,7 @@ Manual volume backups are admitted only when used data is at most 50% of the vol
 
 - a versioned snapshot bucket with Governance Object Lock, SSE-KMS, Block Public Access, and tiered post-retention lifecycle cleanup;
 - a separately keyed/versioned/Object-Locked Litestream bucket with lifecycle-managed history;
-- separate snapshot-writer and Litestream IAM users, without access-key resources;
+- separate snapshot-writer, Litestream, and alert-publisher IAM users, without access-key resources;
 - separate metadata-verifier and read/decrypt recovery roles;
 - an SNS topic with no assumed subscription, an opt-in dead-man alarm contract, and CloudTrail S3 data-event logging.
 
@@ -66,8 +66,8 @@ aws cloudformation deploy \
 
 Review the change set and IAM policy simulation before executing it. After creation:
 
-1. Create access keys for `SnapshotWriterUserName` and `LitestreamUserName` separately and out-of-band. Never add `AWS::IAM::AccessKey` to the template.
-2. Store each credential only in its intended sealed runtime secret set; do not reuse one identity for both paths.
+1. Create access keys for `SnapshotWriterUserName`, `LitestreamUserName`, and `AlertPublisherUserName` separately and out-of-band. Never add `AWS::IAM::AccessKey` to the template.
+2. Store each credential only in its intended sealed runtime secret set; do not reuse an identity across snapshot, replication, or alert paths.
 3. Keep `RecoveryExternalId`, recovery-role access, and recovery instructions outside Railway.
 4. Subscribe an approved external destination to `BackupSecurityEventsTopicArn`. The template deliberately creates no email, SMS, or webhook subscription.
 5. Keep `EnableDeadManAlarm=false` until U3 publishes `DailySnapshotAgeSeconds` and the subscription is proven. Then update the stack with the alarm enabled and intentionally withhold a staging heartbeat to test it.
@@ -81,9 +81,13 @@ Environment secrets:
 - `RAILWAY_TOKEN`: scoped Railway account/workspace token that can read the exact volume, create/list backups, query workflow status, and deploy the exact service. If a project token is used instead, set `RAILWAY_TOKEN_TYPE=project` so the gate sends Railway's `Project-Access-Token` header.
 - `BACKUP_GATE_ATTESTATION_SECRET`: independent random value of at least 32 bytes.
 - `BACKUP_ALERT_WEBHOOK_URL`: optional HTTPS endpoint outside Railway. Leave unset until a destination is chosen.
+
+Railway sealed runtime variables (not GitHub workflow secrets):
+
 - `BACKUP_AWS_ACCESS_KEY_ID` / `BACKUP_AWS_SECRET_ACCESS_KEY`: snapshot-writer credentials used explicitly by only the encrypted daily snapshot S3/KMS clients.
 - `LITESTREAM_AWS_ACCESS_KEY_ID` / `LITESTREAM_AWS_SECRET_ACCESS_KEY`: separate Litestream-user credentials expanded only into the singular replica configuration.
-- `ALERT_AWS_ACCESS_KEY_ID` / `ALERT_AWS_SECRET_ACCESS_KEY`: a third purpose-specific credential pair required only when `BACKUP_CLOUDWATCH_NAMESPACE` is enabled.
+- `ALERT_AWS_ACCESS_KEY_ID` / `ALERT_AWS_SECRET_ACCESS_KEY`: a third purpose-specific credential pair required when CloudWatch or SNS publishing is enabled.
+- `BACKUP_ALERT_SNS_TOPIC_ARN`: the stack output used for sanitized backup, replication, CSP, and security events.
 
 Do not configure generic `AWS_ACCESS_KEY_ID` or `AWS_SECRET_ACCESS_KEY` in Railway. Explicit purpose credentials prevent the snapshot writer, Litestream, and CloudWatch alert path from silently sharing or falling back to another role. The restore role remains outside Railway.
 

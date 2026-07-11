@@ -1,13 +1,12 @@
 import { KMSClient } from '@aws-sdk/client-kms'
 import { S3Client } from '@aws-sdk/client-s3'
-import { CloudWatchClient } from '@aws-sdk/client-cloudwatch'
 import { randomUUID } from 'node:crypto'
 
 import { openApplicationDatabase } from '../db.js'
-import { createBackupAlerts } from '../backup/alerts.js'
 import { acquireBackupLease } from '../backup/scheduler.js'
 import { runBackupPipeline } from '../backup/snapshot.js'
 import { purposeCredentials } from '../security/aws-credentials.js'
+import { createRuntimeAlerts } from '../backup/runtime-alerts.js'
 
 function required(name) {
   const value = process.env[name]
@@ -16,22 +15,13 @@ function required(name) {
 }
 
 const backupCredentials = purposeCredentials(process.env, 'BACKUP')
-const alertCredentials = process.env.BACKUP_CLOUDWATCH_NAMESPACE
-  ? purposeCredentials(process.env, 'ALERT')
-  : null
 const database = openApplicationDatabase()
 const ownerId = `cli-${randomUUID()}`
 const lease = acquireBackupLease(database, { ownerId, backupDay: new Date().toISOString().slice(0, 10) })
 
 try {
   if (!lease.acquired) throw new Error(`Backup already active: ${lease.activeRunId}`)
-  const alerts = createBackupAlerts({
-    webhookUrl: process.env.BACKUP_ALERT_WEBHOOK_URL,
-    webhookToken: process.env.BACKUP_ALERT_WEBHOOK_TOKEN,
-    namespace: process.env.BACKUP_CLOUDWATCH_NAMESPACE,
-    environment: process.env.RAILWAY_ENVIRONMENT_NAME,
-    cloudWatchClient: alertCredentials ? new CloudWatchClient({ credentials: alertCredentials }) : null,
-  })
+  const alerts = createRuntimeAlerts(process.env)
   const result = await runBackupPipeline({
     database,
     lease,

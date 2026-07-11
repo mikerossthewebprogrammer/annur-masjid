@@ -1,20 +1,8 @@
-import { createBackupAlerts } from '../backup/alerts.js'
 import { startLitestreamMonitor } from '../litestream/status.js'
 import { resolveDatabasePath } from '../database/open.js'
-import { CloudWatchClient } from '@aws-sdk/client-cloudwatch'
-import { purposeCredentials } from '../security/aws-credentials.js'
+import { createRuntimeAlerts } from '../backup/runtime-alerts.js'
 
-const alertCredentials = process.env.BACKUP_CLOUDWATCH_NAMESPACE
-  ? purposeCredentials(process.env, 'ALERT')
-  : null
-
-const alerts = createBackupAlerts({
-  webhookUrl: process.env.BACKUP_ALERT_WEBHOOK_URL,
-  webhookToken: process.env.BACKUP_ALERT_WEBHOOK_TOKEN,
-  namespace: process.env.BACKUP_CLOUDWATCH_NAMESPACE,
-  environment: process.env.RAILWAY_ENVIRONMENT_NAME,
-  cloudWatchClient: alertCredentials ? new CloudWatchClient({ credentials: alertCredentials }) : null,
-})
+const alerts = createRuntimeAlerts(process.env)
 
 try {
   const monitor = startLitestreamMonitor({

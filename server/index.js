@@ -5,9 +5,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { KMSClient } from '@aws-sdk/client-kms'
 import { S3Client } from '@aws-sdk/client-s3'
-import { CloudWatchClient } from '@aws-sdk/client-cloudwatch'
 import { openApplicationDatabase, resolveDatabasePath } from './db.js'
-import { createBackupAlerts, sanitizeBackupError } from './backup/alerts.js'
+import { sanitizeBackupError } from './backup/alerts.js'
 import { createBackupScheduler } from './backup/scheduler.js'
 import { startLitestreamMonitor } from './litestream/status.js'
 import { runBackupPipeline } from './backup/snapshot.js'
@@ -24,6 +23,15 @@ import {
 import { finalizeLoginAttempt, isAccountLocked } from './security/lockout.js'
 import { clientRateLimitKeys, configureTrustProxy, consumeLoginRateLimit } from './security/rate-limit.js'
 import { purposeCredentials } from './security/aws-credentials.js'
+import {
+  createCspReportRateLimiter,
+  cspReportParser,
+  installHttpSecurity,
+  requireCspReportContentType,
+  sanitizeCspReport,
+  staticCacheHeaders,
+} from './security/http.js'
+import { createRuntimeAlerts } from './backup/runtime-alerts.js'
 import { revokeUserSessions } from './security/sessions.js'
 import {
   decryptTotpSecret,
@@ -376,6 +384,7 @@ export function createApp(database, options = {}) {
   const requireStepUp = requireRecentStepUp(stepUp)
   const app = express()
   configureTrustProxy(app, env)
+  installHttpSecurity(app, { env })
   const auth = createAuthBoundary(database, { env })
   const portableExportKey = env.PORTABLE_EXPORT_PSEUDONYM_KEY || (env.NODE_ENV === 'production' ? null : auth.config.csrfSecret)
   const exportId = (type, value) => value == null
@@ -388,11 +397,23 @@ export function createApp(database, options = {}) {
     },
     allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Client-Auth-Version'],
   }))
+  app.post(
+    '/api/security/csp-report',
+    createCspReportRateLimiter(options.cspReportRateLimit),
+    requireCspReportContentType,
+    cspReportParser,
+    asyncRoute(async (req, res) => {
+    const report = sanitizeCspReport(req.body)
+    if (!auth.origins.has(report.documentOrigin)) return res.status(204).end()
+    try {
+      await options.externalAlerts?.event?.('security.csp_violation', { csp: report })
+    } catch (error) {
+      options.onSecurityAlertError?.(sanitizeBackupError(error))
+    }
+    res.status(204).end()
+    }),
+  )
   app.use(express.json({ limit: '1mb' }))
-  app.use((req, res, next) => {
-    if (req.path.startsWith('/api/auth/')) res.setHeader('Cache-Control', 'no-store')
-    next()
-  })
   app.use(auth.loadAuthentication)
   app.use(auth.requestBoundary)
   const currentAuth = auth.requireAuth
@@ -1196,31 +1217,30 @@ export function createApp(database, options = {}) {
     res.json(clean)
   })
 
-  app.use(express.static(DIST_DIR))
-  app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(join(DIST_DIR, 'index.html')))
+  app.use(express.static(DIST_DIR, { setHeaders: staticCacheHeaders }))
+  app.get(/^(?!\/api).*/, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate')
+    res.sendFile(join(DIST_DIR, 'index.html'))
+  })
   app.use((error, _req, res, _next) => {
-    console.error(error)
-    res.status(500).json({ error: 'Internal server error' })
+    const status = Number.isInteger(error?.status) && error.status >= 400 && error.status < 500 ? error.status : 500
+    if (status === 500) console.error(error)
+    res.status(status).json({ error: status === 413 ? 'Request body is too large' : 'Internal server error' })
   })
   return app
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
 const runtimeDatabase = isMain ? openApplicationDatabase() : null
-export const app = isMain ? createApp(runtimeDatabase) : null
+const runtimeAlerts = isMain ? createRuntimeAlerts(process.env) : null
+export const app = isMain ? createApp(runtimeDatabase, {
+  externalAlerts: runtimeAlerts,
+  onSecurityAlertError: (error) => console.error('Security notification failed', error),
+}) : null
 
 if (isMain) {
   const PORT = process.env.PORT || 3001
-  const alertCredentials = process.env.BACKUP_CLOUDWATCH_NAMESPACE
-    ? purposeCredentials(process.env, 'ALERT')
-    : null
-  const alerts = createBackupAlerts({
-    webhookUrl: process.env.BACKUP_ALERT_WEBHOOK_URL,
-    webhookToken: process.env.BACKUP_ALERT_WEBHOOK_TOKEN,
-    namespace: process.env.BACKUP_CLOUDWATCH_NAMESPACE,
-    environment: process.env.RAILWAY_ENVIRONMENT_NAME,
-    cloudWatchClient: alertCredentials ? new CloudWatchClient({ credentials: alertCredentials }) : null,
-  })
+  const alerts = runtimeAlerts
   let backupScheduler = null
   if (process.env.BACKUP_ENABLED === 'true') {
     for (const name of ['BACKUP_KMS_KEY_ID', 'BACKUP_S3_KMS_KEY_ID', 'BACKUP_S3_BUCKET']) {

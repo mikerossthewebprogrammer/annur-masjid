@@ -48,9 +48,15 @@ export default defineConfig({
       workbox: {
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,png,woff,woff2}'],
+        globIgnores: ['**/api/**'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api(?:\/|$)/],
         runtimeCaching: [
+          {
+            urlPattern: /^https?:\/\/[^/]+\/api(?:\/|$)/i,
+            handler: 'NetworkOnly',
+            method: 'GET',
+          },
           {
             urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//i,
             handler: 'CacheFirst',

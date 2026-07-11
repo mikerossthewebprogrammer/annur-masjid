@@ -166,7 +166,9 @@ test('global CSRF middleware covers every authenticated mutation route', async (
       .flatMap((layer) => Object.keys(layer.route.methods)
         .filter((method) => ['post', 'put', 'patch', 'delete'].includes(method))
         .map((method) => ({ method, path: layer.route.path })))
-      .filter((route) => route.path !== '/api/auth/login')
+      // Browser CSP reports are unauthenticated telemetry with separate exact-origin,
+      // content-type, size, and per-IP abuse controls.
+      .filter((route) => !['/api/auth/login', '/api/security/csp-report'].includes(route.path))
     assert.ok(routes.length >= 17)
     for (const route of routes) {
       assert.equal(typeof route.path, 'string', `unexpected mutation route shape: ${String(route.path)}`)

@@ -31,6 +31,14 @@ function allowedOrigins(env) {
   if (env.NODE_ENV === 'production' && configured.length === 0) {
     throw new Error('APP_ORIGIN or ALLOWED_ORIGINS is required in production')
   }
+  for (const origin of configured) {
+    let parsed
+    try { parsed = new URL(origin) } catch { throw new Error(`Invalid allowed origin: ${origin}`) }
+    if (!['http:', 'https:'].includes(parsed.protocol) || parsed.origin !== origin || parsed.username || parsed.password) {
+      throw new Error(`Invalid allowed origin: ${origin}`)
+    }
+    if (env.NODE_ENV === 'production' && parsed.protocol !== 'https:') throw new Error('Production allowed origins must use HTTPS')
+  }
   return new Set(configured)
 }
 

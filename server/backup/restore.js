@@ -18,6 +18,14 @@ function invariant(condition, message) {
   if (!condition) throw new Error(`Restore rejected: ${message}`)
 }
 
+function parseRestoreJson(bytes, label) {
+  try {
+    return JSON.parse(bytes.toString('utf8'))
+  } catch {
+    throw new Error(`Restore rejected: ${label} is invalid JSON`)
+  }
+}
+
 function validDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value)
     && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value
@@ -204,22 +212,12 @@ export async function restoreCommittedBackup(options) {
   try {
     const commitResponse = await getObject(options, `${expected.prefix}/COMMITTED.json`)
     const commitBytes = await readBoundedBody(commitResponse, 64 * 1024, 'commit marker')
-    let commit
-    try {
-      commit = JSON.parse(commitBytes.toString('utf8'))
-    } catch {
-      throw new Error('Restore rejected: commit marker is invalid JSON')
-    }
+    const commit = parseRestoreJson(commitBytes, 'commit marker')
     assertCommit(commit, expected)
 
     const manifestResponse = await getObject(options, `${expected.prefix}/manifest.json`)
     const manifestBytes = await readBoundedBody(manifestResponse, MAX_CONTROL_OBJECT_BYTES, 'manifest')
-    let manifest
-    try {
-      manifest = JSON.parse(manifestBytes.toString('utf8'))
-    } catch {
-      throw new Error('Restore rejected: manifest is invalid JSON')
-    }
+    const manifest = parseRestoreJson(manifestBytes, 'manifest')
     const binding = validateManifest(manifest, expected, { expectedKmsKeyId: options.expectedKmsKeyId, maxDatabaseBytes })
     const aad = Buffer.from(canonicalJson(binding.envelope))
 
@@ -240,12 +238,7 @@ export async function restoreCommittedBackup(options) {
         aad,
         'validation report',
       )
-      let sourceReport
-      try {
-        sourceReport = JSON.parse(reportBytes.toString('utf8'))
-      } catch {
-        throw new Error('Restore rejected: decrypted validation report is invalid JSON')
-      }
+      const sourceReport = parseRestoreJson(reportBytes, 'decrypted validation report')
 
       const databaseResponse = await getObject(options, `${expected.prefix}/database.sqlite.enc`)
       await decryptBodyToFile(databaseResponse, manifest.database, key, aad, temporaryDatabase)
@@ -258,8 +251,12 @@ export async function restoreCommittedBackup(options) {
       }
       reconcileValidationReports(validation, sourceReport)
 
-      invariant(!existsSync(target.target), 'target appeared during restore; refusing overwrite')
-      await link(temporaryDatabase, target.target)
+      try {
+        await link(temporaryDatabase, target.target)
+      } catch (error) {
+        if (error.code === 'EEXIST') throw new Error('Restore rejected: target appeared during restore; refusing overwrite')
+        throw error
+      }
       targetCreated = true
       await chmod(target.target, 0o600)
       published = true

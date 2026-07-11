@@ -1,6 +1,6 @@
 import express from 'express'
 import cors from 'cors'
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { KMSClient } from '@aws-sdk/client-kms'
@@ -11,7 +11,7 @@ import { createBackupScheduler } from './backup/scheduler.js'
 import { startLitestreamMonitor } from './litestream/status.js'
 import { runBackupPipeline } from './backup/snapshot.js'
 import { calculatePeriodSummary, generateContributionPeriods, summarizePeriods, validatePaymentAllocations } from './accounting.js'
-import { createAuthBoundary, requireAdmin } from './auth.js'
+import { createAuthBoundary, publicUser, requireAdmin } from './auth.js'
 import {
   argon2WritesEnabled,
   hashPassword,
@@ -32,7 +32,7 @@ import {
   staticCacheHeaders,
 } from './security/http.js'
 import { createRuntimeAlerts } from './backup/runtime-alerts.js'
-import { revokeUserSessions } from './security/sessions.js'
+import { digest, revokeUserSessions } from './security/sessions.js'
 import {
   decryptTotpSecret,
   encryptTotpSecret,
@@ -53,15 +53,7 @@ const LOGIN_ERROR = 'ভুল ইউজারনেম বা পাসওয�
 const PASSWORD_POLICY_ERROR = 'পাসওয়ার্ড কমপক্ষে ১২ অক্ষর হতে হবে এবং সাধারণ পাসওয়ার্ড ব্যবহার করা যাবে না'
 const PORTABLE_RELATIONSHIPS = new Set(['parent', 'father', 'mother', 'spouse', 'child', 'son', 'daughter', 'sibling', 'brother', 'sister', 'other'])
 const asyncRoute = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next)
-const publicUser = (user) => ({
-  id: user.id,
-  username: user.username,
-  role: user.role,
-  active: !!user.active,
-  created_at: user.created_at,
-})
-
-const secretHash = (value) => createHash('sha256').update(String(value || '')).digest('hex')
+const secretHash = (value) => digest(String(value || ''))
 const safeHashEqual = (expected, supplied) => {
   const a = Buffer.from(expected || '', 'hex')
   const b = Buffer.from(secretHash(supplied), 'hex')
@@ -414,7 +406,7 @@ export function createApp(database, options = {}) {
     }),
   )
   app.use(express.json({ limit: '1mb' }))
-  app.use(auth.loadAuthentication)
+  app.use((req, res, next) => req.path.startsWith('/api/') ? auth.loadAuthentication(req, res, next) : next())
   app.use(auth.requestBoundary)
   const currentAuth = auth.requireAuth
 

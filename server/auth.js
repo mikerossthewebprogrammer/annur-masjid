@@ -42,7 +42,7 @@ function allowedOrigins(env) {
   return new Set(configured)
 }
 
-function publicUser(user) {
+export function publicUser(user) {
   return {
     id: user.id,
     username: user.username,

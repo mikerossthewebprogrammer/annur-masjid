@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { api, clearLegacyAuthStorage, clearSessionProof, type LoginResult, type User } from '../api'
+import { api, clearLegacyAuthStorage, clearSessionProof, type LoginResult, type MfaProof, type User } from '../api'
 
 type PreAuthState = Extract<LoginResult, { challengeToken: string }> | null
 
@@ -8,7 +8,7 @@ interface AuthValue {
   preAuth: PreAuthState
   loading: boolean
   login: (username: string, password: string) => Promise<LoginResult>
-  completeMfa: (proof: { code?: string; recoveryCode?: string }) => Promise<void>
+  completeMfa: (proof: MfaProof) => Promise<void>
   completeEnrollment: (factorId: string, acknowledgementToken: string) => Promise<void>
   logout: () => Promise<void>
   refresh: () => Promise<void>
@@ -40,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return r
   }
 
-  async function completeMfa(proof: { code?: string; recoveryCode?: string }) {
+  async function completeMfa(proof: MfaProof) {
     if (!preAuth) throw new Error('MFA challenge is missing')
     const r = await api.completeMfaChallenge(preAuth.challengeToken, proof)
     setPreAuth(null)

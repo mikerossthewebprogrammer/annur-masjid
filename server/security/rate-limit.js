@@ -6,6 +6,7 @@ const DEFAULTS = Object.freeze({
   blockMs: 15 * 60_000,
   retentionMs: 30 * 24 * 60 * 60_000,
 })
+const lastCleanupByDatabase = new WeakMap()
 
 function parseIpv4(value) {
   const parts = value.split('.').map(Number)
@@ -78,8 +79,12 @@ export function consumeLoginRateLimit(database, keys, overrides = {}) {
   const nowMs = overrides.nowMs ?? Date.now()
   const now = new Date(nowMs).toISOString()
   const consume = database.transaction(() => {
-    database.prepare('DELETE FROM login_rate_limits WHERE updated_at < ?')
-      .run(new Date(nowMs - options.retentionMs).toISOString())
+    const cleanupIntervalMs = Math.min(options.retentionMs, 60 * 60_000)
+    if (nowMs - (lastCleanupByDatabase.get(database) ?? 0) >= cleanupIntervalMs) {
+      database.prepare('DELETE FROM login_rate_limits WHERE updated_at < ?')
+        .run(new Date(nowMs - options.retentionMs).toISOString())
+      lastCleanupByDatabase.set(database, nowMs)
+    }
     let blocked = false
     for (const key of new Set(keys)) {
       const existing = database.prepare('SELECT * FROM login_rate_limits WHERE key=?').get(key)

@@ -42,20 +42,22 @@ export async function uploadImmutableTier(options) {
     }
   }
 
-  await put({
-    Key: `${prefix}/database.sqlite.enc`,
-    Body: createReadStream(options.encrypted.database.path),
-    ContentLength: options.encrypted.database.size,
-    ChecksumSHA256: checksumBase64(options.encrypted.database.ciphertextSha256),
-    ContentType: 'application/octet-stream',
-  })
-  await put({
-    Key: `${prefix}/validation.enc`,
-    Body: createReadStream(options.encrypted.report.path),
-    ContentLength: options.encrypted.report.size,
-    ChecksumSHA256: checksumBase64(options.encrypted.report.ciphertextSha256),
-    ContentType: 'application/octet-stream',
-  })
+  await Promise.all([
+    put({
+      Key: `${prefix}/database.sqlite.enc`,
+      Body: createReadStream(options.encrypted.database.path),
+      ContentLength: options.encrypted.database.size,
+      ChecksumSHA256: checksumBase64(options.encrypted.database.ciphertextSha256),
+      ContentType: 'application/octet-stream',
+    }),
+    put({
+      Key: `${prefix}/validation.enc`,
+      Body: createReadStream(options.encrypted.report.path),
+      ContentLength: options.encrypted.report.size,
+      ChecksumSHA256: checksumBase64(options.encrypted.report.ciphertextSha256),
+      ContentType: 'application/octet-stream',
+    }),
+  ])
 
   const manifest = Buffer.from(canonicalJson(options.encrypted.publicManifest))
   await put({

@@ -99,6 +99,7 @@ export function startLitestreamMonitor(options = {}) {
   const url = safeMetricsUrl(options.metricsUrl)
   let previousStatus = null
   let stopped = false
+  let inFlight = null
 
   async function notify(method, ...arguments_) {
     try {
@@ -108,7 +109,7 @@ export function startLitestreamMonitor(options = {}) {
     }
   }
 
-  async function poll() {
+  async function runPoll() {
     if (stopped) return null
     try {
       const response = await fetchImpl(url, { signal: AbortSignal.timeout(options.timeoutMs ?? 5000) })
@@ -116,7 +117,7 @@ export function startLitestreamMonitor(options = {}) {
       const metrics = parseLitestreamMetrics(await response.text(), options.databasePath)
       const observation = tracker.observe(metrics, options.now?.() ?? Date.now())
       await notify('litestreamLag', observation)
-      if (observation.status !== previousStatus || observation.status !== 'healthy') {
+      if (observation.status !== previousStatus) {
         await notify('event', `litestream.replication_${observation.status}`, { litestream: observation })
       }
       previousStatus = observation.status
@@ -125,6 +126,11 @@ export function startLitestreamMonitor(options = {}) {
       await notify('event', 'litestream.observation_failed', { error })
       return { status: 'error' }
     }
+  }
+
+  function poll() {
+    if (!inFlight) inFlight = runPoll().finally(() => { inFlight = null })
+    return inFlight
   }
 
   const timer = setInterval(() => { void poll() }, intervalMs)

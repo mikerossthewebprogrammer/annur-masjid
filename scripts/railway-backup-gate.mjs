@@ -253,15 +253,6 @@ export async function verifySignedAttestation({
 }) {
   requireValue(attestationPath, 'attestation path')
   const consumedPath = `${attestationPath}.consumed`
-  if (consume) {
-    try {
-      await readFile(consumedPath)
-      throw new Error('attestation has already been consumed')
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error
-    }
-  }
-
   let attestation
   try {
     attestation = JSON.parse(await readFile(attestationPath, 'utf8'))

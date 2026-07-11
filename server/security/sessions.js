@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from
 
 const DEFAULT_IDLE_TTL_MS = 30 * 60_000
 const DEFAULT_ABSOLUTE_TTL_MS = 12 * 60 * 60_000
+const DEFAULT_TOUCH_INTERVAL_MS = 60_000
 
 export function digest(value) {
   return createHash('sha256').update(value).digest('hex')
@@ -16,12 +17,14 @@ export function sessionConfig(env = process.env) {
   const production = env.NODE_ENV === 'production'
   const csrfSecret = env.SESSION_CSRF_SECRET || (production ? '' : 'development-csrf-secret-change-before-production')
   if (csrfSecret.length < 32) throw new Error('SESSION_CSRF_SECRET must contain at least 32 characters')
+  const idleTtlMs = seconds(env.SESSION_IDLE_TTL_SECONDS, DEFAULT_IDLE_TTL_MS)
   return {
     production,
     csrfSecret,
     cookieName: production ? '__Host-annur_session' : 'annur_session',
-    idleTtlMs: seconds(env.SESSION_IDLE_TTL_SECONDS, DEFAULT_IDLE_TTL_MS),
+    idleTtlMs,
     absoluteTtlMs: seconds(env.SESSION_ABSOLUTE_TTL_SECONDS, DEFAULT_ABSOLUTE_TTL_MS),
+    touchIntervalMs: Math.min(seconds(env.SESSION_TOUCH_INTERVAL_SECONDS, DEFAULT_TOUCH_INTERVAL_MS), idleTtlMs / 2),
     acceptLegacyBearer: production
       ? env.AUTH_ACCEPT_LEGACY_BEARER === 'true'
       : env.AUTH_ACCEPT_LEGACY_BEARER !== 'false',
@@ -103,9 +106,11 @@ export function loadSession(database, token, config, nowMs = Date.now()) {
     revokeSession(database, row.id, expired ? 'expired' : stale ? 'auth_epoch_changed' : !row.active ? 'account_inactive' : 'revoked', nowMs)
     return null
   }
-  const now = new Date(nowMs).toISOString()
-  const idle = new Date(Math.min(nowMs + config.idleTtlMs, Date.parse(row.absolute_expires_at))).toISOString()
-  database.prepare('UPDATE sessions SET last_seen_at=?,idle_expires_at=? WHERE id=?').run(now, idle, row.id)
+  if (nowMs - Date.parse(row.last_seen_at) >= config.touchIntervalMs) {
+    const now = new Date(nowMs).toISOString()
+    const idle = new Date(Math.min(nowMs + config.idleTtlMs, Date.parse(row.absolute_expires_at))).toISOString()
+    database.prepare('UPDATE sessions SET last_seen_at=?,idle_expires_at=? WHERE id=?').run(now, idle, row.id)
+  }
   const csrfToken = csrfFor(row.token_hash, config)
   if (digest(csrfToken) !== row.csrf_hash) {
     revokeSession(database, row.id, 'csrf_secret_rotated', nowMs)

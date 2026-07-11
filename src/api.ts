@@ -32,6 +32,10 @@ export type LoginResult =
   | { authState: 'authenticated'; user: User; csrfToken: string }
   | { authState: 'mfa_required' | 'enrollment_required'; user: User; challengeToken: string }
 
+export type MfaProof =
+  | { code: string; recoveryCode?: never }
+  | { code?: never; recoveryCode: string }
+
 export interface PrayerTimes {
   prayers: { name: string; ar: string; period: string; time: string; note: string }[]
   jumuah: string
@@ -273,14 +277,14 @@ export const api = {
     setSessionProof(result.csrfToken)
     return result
   },
-  completeMfaChallenge: async (challengeToken: string, proof: { code?: string; recoveryCode?: string }) => {
+  completeMfaChallenge: async (challengeToken: string, proof: MfaProof) => {
     const result = await request<{ authState: 'authenticated'; user: User; csrfToken: string }>('/auth/mfa/challenge', {
       method: 'POST', body: JSON.stringify({ challengeToken, ...proof }),
     })
     setSessionProof(result.csrfToken)
     return result
   },
-  stepUp: async (password: string, proof: { code?: string; recoveryCode?: string }) => {
+  stepUp: async (password: string, proof: MfaProof) => {
     const result = await request<{ ok: true; csrfToken: string }>('/auth/step-up', {
       method: 'POST', body: JSON.stringify({ password, ...proof }),
     })

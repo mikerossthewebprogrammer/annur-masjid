@@ -75,15 +75,15 @@ Never sanitize or otherwise mutate the evidence artifact. Human approval, mainte
 
 Litestream is an independent low-RPO layer. It uses a separate S3 bucket, KMS key, and IAM role from immutable daily snapshots. Version 0.5.14 is pinned in the production image. The Railway runtime role needs `s3:GetBucketLocation`, `s3:ListBucket`, `s3:ListBucketMultipartUploads`, `s3:GetObject`, `s3:GetObjectVersion`, `s3:PutObject`, `s3:AbortMultipartUpload`, and `s3:ListMultipartUploadParts` only on the Litestream store, plus `kms:Decrypt`, `kms:DescribeKey`, `kms:Encrypt`, and `kms:GenerateDataKey` on its key. It must not have object-delete, retention-bypass, bucket-administration, or KMS-administration actions. Litestream therefore has a broader confidentiality boundary than the write-only daily snapshot role.
 
-Use separate recovery credentials and the exact replica URL recorded outside this repository. For these Litestream drill commands only, map the assumed recovery role's temporary access key and secret into `LITESTREAM_AWS_ACCESS_KEY_ID` and `LITESTREAM_AWS_SECRET_ACCESS_KEY` because the checked-in configuration intentionally refuses generic or snapshot-writer credentials. Export the replica URL as `LITESTREAM_REPLICA_URL` and set `DB_PATH` to the configured source database path. When `-config` is used, Litestream accepts that configured database path as its positional argument and rejects a replica URL there. Unset the credentials when the drill ends. Every target below must be a new file in a real, non-symlinked directory outside `/data`. Never add `-force` or restore directly to the live path.
+Use separate recovery credentials and the exact replica URL recorded outside this repository. In the isolated recovery shell, map the assumed role's temporary credentials into the standard `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` variables, then unset them when the drill ends. Production replication intentionally uses different `LITESTREAM_AWS_*` variables in the checked-in configuration, so recovery never reuses the Railway runtime identity. The recovery commands below pass the replica URL directly and therefore do not combine `-config` with a URL. Every target must be a new file in a real, non-symlinked directory outside `/data`. Never add `-force` or restore directly to the live path.
 
 First generate a machine-readable plan without writing a database:
 
 ```sh
 mkdir -m 700 /private/tmp/annur-litestream-drill
-litestream restore -config config/litestream.yml -dry-run -json \
+litestream restore -dry-run -json \
   -o /private/tmp/annur-litestream-drill/latest.sqlite \
-  "$DB_PATH" > /private/tmp/annur-litestream-drill/latest-plan.json
+  "$LITESTREAM_REPLICA_URL" > /private/tmp/annur-litestream-drill/latest-plan.json
 ```
 
 Review that `source`, `target_path`, transaction range, and file list are present. Treat replica URLs, object names, transaction IDs, and timestamps as operational metadata; keep the JSON evidence access-controlled and redacted when copied into the drill form.
@@ -91,9 +91,9 @@ Review that `source`, `target_path`, transaction range, and file list are presen
 Restore the latest recoverable transaction into another new path:
 
 ```sh
-litestream restore -config config/litestream.yml -json \
+litestream restore -json \
   -o /private/tmp/annur-litestream-drill/latest-restored.sqlite \
-  "$DB_PATH"
+  "$LITESTREAM_REPLICA_URL"
 npm --prefix server run litestream:validate -- \
   /private/tmp/annur-litestream-drill/latest-restored.sqlite
 ```
@@ -102,14 +102,14 @@ For a timestamp drill, choose an RFC3339 UTC timestamp after the first marker tr
 
 ```sh
 RECOVERY_TIMESTAMP=2026-07-11T12:34:00Z
-litestream restore -config config/litestream.yml -dry-run -json \
+litestream restore -dry-run -json \
   -timestamp "$RECOVERY_TIMESTAMP" \
   -o /private/tmp/annur-litestream-drill/timestamp.sqlite \
-  "$DB_PATH"
-litestream restore -config config/litestream.yml -json \
+  "$LITESTREAM_REPLICA_URL"
+litestream restore -json \
   -timestamp "$RECOVERY_TIMESTAMP" \
   -o /private/tmp/annur-litestream-drill/timestamp-restored.sqlite \
-  "$DB_PATH"
+  "$LITESTREAM_REPLICA_URL"
 npm --prefix server run litestream:validate -- \
   /private/tmp/annur-litestream-drill/timestamp-restored.sqlite
 ```

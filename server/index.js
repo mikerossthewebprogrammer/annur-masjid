@@ -3,7 +3,12 @@ import cors from 'cors'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
+import { KMSClient } from '@aws-sdk/client-kms'
+import { S3Client } from '@aws-sdk/client-s3'
 import { openApplicationDatabase } from './db.js'
+import { createBackupAlerts, sanitizeBackupError } from './backup/alerts.js'
+import { createBackupScheduler } from './backup/scheduler.js'
+import { runBackupPipeline } from './backup/snapshot.js'
 import { calculatePeriodSummary, generateContributionPeriods, summarizePeriods, validatePaymentAllocations } from './accounting.js'
 import { signToken, requireAuth, requireAdmin } from './auth.js'
 import {
@@ -884,9 +889,55 @@ export function createApp(database, options = {}) {
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
-export const app = isMain ? createApp(openApplicationDatabase()) : null
+const runtimeDatabase = isMain ? openApplicationDatabase() : null
+export const app = isMain ? createApp(runtimeDatabase) : null
 
 if (isMain) {
   const PORT = process.env.PORT || 3001
-  app.listen(PORT, () => console.log(`API listening on http://localhost:${PORT}`))
+  let backupScheduler = null
+  if (process.env.BACKUP_ENABLED === 'true') {
+    for (const name of ['BACKUP_KMS_KEY_ID', 'BACKUP_S3_KMS_KEY_ID', 'BACKUP_S3_BUCKET']) {
+      if (!process.env[name]) throw new Error(`${name} is required when BACKUP_ENABLED=true`)
+    }
+    const alerts = createBackupAlerts({
+      webhookUrl: process.env.BACKUP_ALERT_WEBHOOK_URL,
+      webhookToken: process.env.BACKUP_ALERT_WEBHOOK_TOKEN,
+      namespace: process.env.BACKUP_CLOUDWATCH_NAMESPACE,
+      environment: process.env.RAILWAY_ENVIRONMENT_NAME,
+    })
+    const kmsClient = new KMSClient({})
+    const s3Client = new S3Client({})
+    backupScheduler = createBackupScheduler({
+      database: runtimeDatabase,
+      ownerId: `app-${randomUUID()}`,
+      intervalMs: Number(process.env.BACKUP_SCHEDULER_INTERVAL_MS) || 60 * 60_000,
+      runBackup: (lease) => runBackupPipeline({
+        database: runtimeDatabase,
+        lease,
+        kmsClient,
+        s3Client,
+        kmsKeyId: process.env.BACKUP_KMS_KEY_ID,
+        s3KmsKeyId: process.env.BACKUP_S3_KMS_KEY_ID,
+        bucket: process.env.BACKUP_S3_BUCKET,
+        tempRoot: process.env.BACKUP_TEMP_ROOT,
+        leaseMs: Number(process.env.BACKUP_LEASE_MS) || 15 * 60_000,
+        alerts,
+        metricDimensions: [{ Name: 'Environment', Value: 'production' }],
+        onAlertError: (error) => console.error('Backup notification failed', sanitizeBackupError(error)),
+      }),
+      onError: (error) => console.error('Scheduled backup failed', sanitizeBackupError(error)),
+    })
+    backupScheduler.start()
+  }
+
+  const server = app.listen(PORT, () => console.log(`API listening on http://localhost:${PORT}`))
+  const shutdown = () => {
+    backupScheduler?.stop()
+    server.close(() => {
+      runtimeDatabase.close()
+      process.exitCode = 0
+    })
+  }
+  process.once('SIGTERM', shutdown)
+  process.once('SIGINT', shutdown)
 }

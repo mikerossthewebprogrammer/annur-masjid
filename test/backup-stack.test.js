@@ -51,6 +51,19 @@ test('template separates principals and includes external event and dead-man plu
   assert.match(template, /Prefix: snapshots\/annual\//)
 })
 
+test('external verifier can inspect object metadata but cannot decrypt or mutate it', async () => {
+  const template = await readFile(templatePath, 'utf8')
+  const start = template.indexOf('  ExternalVerifierRole:')
+  const end = template.indexOf('\n  RecoveryRole:', start)
+  const verifier = template.slice(start, end)
+
+  assert.match(verifier, /Effect: Allow[\s\S]*s3:GetObject/)
+  assert.match(verifier, /Effect: Allow[\s\S]*s3:GetObjectRetention/)
+  assert.match(verifier, /Effect: Deny[\s\S]*kms:Decrypt/)
+  assert.match(verifier, /Effect: Deny[\s\S]*s3:PutObject/)
+  assert.match(verifier, /Effect: Deny[\s\S]*s3:DeleteObject/)
+})
+
 test('production workflow gates a main-branch deploy and consumes its attestation first', async () => {
   const workflow = await readFile(workflowPath, 'utf8')
   assert.match(workflow, /workflow_dispatch:/)

@@ -10,9 +10,13 @@
     "start": "node index.js",
     "dev": "node --watch index.js",
     "migrate": "node database/migrate.js",
+    "backup": "node cli/backup.js",
     "test": "node --test"
   },
   "dependencies": {
+    "@aws-sdk/client-cloudwatch": "3.1085.0",
+    "@aws-sdk/client-kms": "3.1085.0",
+    "@aws-sdk/client-s3": "3.1085.0",
     "argon2": "0.44.0",
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "12.11.1",

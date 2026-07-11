@@ -288,6 +288,13 @@ Resources:
                   - kms:Encrypt
                   - kms:GenerateDataKey
                 Resource: !GetAtt SnapshotKmsKey.Arn
+              - Sid: PublishBackupHealthMetric
+                Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    cloudwatch:namespace: AnnurMasjid/Backups
               - Sid: ExplicitlyDenyRecoveryAndAdministration
                 Effect: Deny
                 Action:
@@ -386,6 +393,7 @@ Resources:
                 Resource: !GetAtt SnapshotBucket.Arn
               - Effect: Allow
                 Action:
+                  - s3:GetObject
                   - s3:GetObjectAttributes
                   - s3:GetObjectLegalHold
                   - s3:GetObjectRetention
@@ -393,7 +401,6 @@ Resources:
                 Resource: !Sub "${SnapshotBucket.Arn}/snapshots/*"
               - Effect: Deny
                 Action:
-                  - s3:GetObject
                   - s3:GetObjectVersion
                   - s3:PutObject
                   - s3:DeleteObject

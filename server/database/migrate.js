@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { openDatabase, resolveDatabasePath } from './open.js'
 import { MINIMUM_SQLITE_VERSION, assertRuntimeSqliteVersion } from './validate.js'
 
-export const CURRENT_SCHEMA_VERSION = 5
+export const CURRENT_SCHEMA_VERSION = 6
 
 const now = () => new Date().toISOString()
 
@@ -174,6 +174,29 @@ export const migrations = [
           updated_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_login_rate_limits_updated ON login_rate_limits(updated_at);
+      `)
+    },
+  },
+  {
+    version: 6,
+    name: 'durable_backup_runs',
+    up(database) {
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS backup_runs (
+          run_id TEXT PRIMARY KEY,
+          backup_day TEXT NOT NULL,
+          owner_id TEXT NOT NULL,
+          fence_token INTEGER NOT NULL UNIQUE,
+          stage TEXT NOT NULL,
+          lease_expires_at TEXT NOT NULL,
+          started_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          committed_at TEXT,
+          artifact_prefix TEXT,
+          error_code TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_backup_runs_day_stage ON backup_runs(backup_day, stage);
+        CREATE INDEX IF NOT EXISTS idx_backup_runs_lease ON backup_runs(stage, lease_expires_at);
       `)
     },
   },

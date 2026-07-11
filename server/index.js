@@ -3,7 +3,7 @@ import cors from 'cors'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
-import { db as defaultDb } from './db.js'
+import { openApplicationDatabase } from './db.js'
 import { calculatePeriodSummary, generateContributionPeriods, summarizePeriods, validatePaymentAllocations } from './accounting.js'
 import { hashPassword, verifyPassword, signToken, requireAuth, requireAdmin } from './auth.js'
 
@@ -299,7 +299,8 @@ function financeSettings(database) {
   return { loanDue }
 }
 
-export function createApp(database = defaultDb) {
+export function createApp(database) {
+  if (!database) throw new Error('createApp requires an explicit database connection')
   const app = express()
   app.use(cors())
   app.use(express.json({ limit: '1mb' }))
@@ -850,9 +851,10 @@ export function createApp(database = defaultDb) {
   return app
 }
 
-export const app = createApp()
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
+export const app = isMain ? createApp(openApplicationDatabase()) : null
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain) {
   const PORT = process.env.PORT || 3001
   app.listen(PORT, () => console.log(`API listening on http://localhost:${PORT}`))
 }

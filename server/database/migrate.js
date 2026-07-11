@@ -1,0 +1,217 @@
+import { existsSync, mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+import { openDatabase, resolveDatabasePath } from './open.js'
+import { MINIMUM_SQLITE_VERSION, assertRuntimeSqliteVersion } from './validate.js'
+
+export const CURRENT_SCHEMA_VERSION = 4
+
+const now = () => new Date().toISOString()
+
+function hasColumn(database, table, column) {
+  return database.prepare(`PRAGMA table_info(${table})`).all().some((item) => item.name === column)
+}
+
+function addColumn(database, table, definition) {
+  const column = definition.trim().split(/\s+/)[0]
+  if (!hasColumn(database, table, column)) database.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`)
+}
+
+export const migrations = [
+  {
+    version: 1,
+    name: 'legacy_core_tables',
+    up(database) {
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS users (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          username TEXT UNIQUE NOT NULL,
+          password_hash TEXT NOT NULL,
+          role TEXT NOT NULL DEFAULT 'editor',
+          active INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS transactions (
+          id TEXT PRIMARY KEY,
+          date TEXT NOT NULL,
+          type TEXT NOT NULL,
+          category TEXT NOT NULL,
+          description TEXT NOT NULL,
+          party TEXT NOT NULL,
+          amount INTEGER NOT NULL,
+          created_by INTEGER,
+          created_at TEXT NOT NULL,
+          updated_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS settings (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        );
+      `)
+    },
+  },
+  {
+    version: 2,
+    name: 'family_accounting',
+    up(database) {
+      addColumn(database, 'transactions', "visibility TEXT NOT NULL DEFAULT 'public'")
+      addColumn(database, 'transactions', "source_type TEXT NOT NULL DEFAULT 'manual'")
+      addColumn(database, 'transactions', 'family_id INTEGER')
+      addColumn(database, 'transactions', 'payment_id TEXT')
+      addColumn(database, 'transactions', 'voided_at TEXT')
+      addColumn(database, 'transactions', 'voided_by INTEGER')
+      addColumn(database, 'transactions', 'void_reason TEXT')
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS families (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          code TEXT UNIQUE NOT NULL,
+          name TEXT NOT NULL,
+          head_name TEXT NOT NULL DEFAULT '',
+          phone TEXT NOT NULL DEFAULT '',
+          address TEXT NOT NULL DEFAULT '',
+          active INTEGER NOT NULL DEFAULT 1,
+          contribution_frequency TEXT NOT NULL DEFAULT 'monthly',
+          contribution_amount INTEGER NOT NULL,
+          due_day INTEGER NOT NULL DEFAULT 1,
+          start_date TEXT NOT NULL,
+          notes TEXT NOT NULL DEFAULT '',
+          created_by INTEGER,
+          created_at TEXT NOT NULL,
+          updated_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS family_members (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          family_id INTEGER NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          relationship TEXT NOT NULL DEFAULT '',
+          phone TEXT NOT NULL DEFAULT '',
+          active INTEGER NOT NULL DEFAULT 1,
+          notes TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL,
+          updated_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS contribution_payments (
+          id TEXT PRIMARY KEY,
+          family_id INTEGER NOT NULL REFERENCES families(id),
+          payment_date TEXT NOT NULL,
+          amount INTEGER NOT NULL,
+          method TEXT NOT NULL DEFAULT 'cash',
+          reference TEXT NOT NULL DEFAULT '',
+          note TEXT NOT NULL DEFAULT '',
+          received_by INTEGER NOT NULL,
+          request_key TEXT UNIQUE,
+          ledger_transaction_id TEXT UNIQUE,
+          created_at TEXT NOT NULL,
+          voided_at TEXT,
+          voided_by INTEGER,
+          void_reason TEXT
+        );
+        CREATE TABLE IF NOT EXISTS payment_allocations (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          payment_id TEXT NOT NULL REFERENCES contribution_payments(id) ON DELETE CASCADE,
+          period_key TEXT NOT NULL,
+          amount INTEGER NOT NULL,
+          UNIQUE(payment_id, period_key)
+        );
+        CREATE TABLE IF NOT EXISTS reminders (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          family_id INTEGER NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+          channel TEXT NOT NULL DEFAULT 'manual',
+          period_key TEXT,
+          note TEXT NOT NULL DEFAULT '',
+          reminded_at TEXT NOT NULL,
+          created_by INTEGER NOT NULL,
+          created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS audit_logs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          actor_id INTEGER,
+          action TEXT NOT NULL,
+          entity_type TEXT NOT NULL,
+          entity_id TEXT NOT NULL,
+          details TEXT NOT NULL DEFAULT '{}',
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_transactions_active_date ON transactions(voided_at, date);
+        CREATE INDEX IF NOT EXISTS idx_transactions_visibility ON transactions(visibility, voided_at);
+        CREATE INDEX IF NOT EXISTS idx_members_family ON family_members(family_id);
+        CREATE INDEX IF NOT EXISTS idx_payments_family_date ON contribution_payments(family_id, payment_date);
+        CREATE INDEX IF NOT EXISTS idx_allocations_period ON payment_allocations(period_key);
+        CREATE INDEX IF NOT EXISTS idx_reminders_family ON reminders(family_id, reminded_at);
+        CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at);
+      `)
+    },
+  },
+  {
+    version: 3,
+    name: 'reminder_period',
+    up(database) {
+      addColumn(database, 'reminders', 'period_key TEXT')
+    },
+  },
+  {
+    version: 4,
+    name: 'payment_idempotency',
+    up(database) {
+      addColumn(database, 'contribution_payments', 'request_key TEXT')
+      database.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_request_key ON contribution_payments(request_key) WHERE request_key IS NOT NULL')
+    },
+  },
+]
+
+export function runMigrations(database) {
+  database.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
+    version INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    applied_at TEXT NOT NULL
+  )`)
+
+  const applied = new Set(database.prepare('SELECT version FROM schema_migrations').all().map((row) => row.version))
+  const apply = database.transaction((migration) => {
+    migration.up(database)
+    database.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?,?,?)')
+      .run(migration.version, migration.name, now())
+  })
+  for (const migration of migrations) {
+    if (!applied.has(migration.version)) apply(migration)
+  }
+}
+
+export function migrateDatabase(path, options = {}) {
+  const exists = path === ':memory:' || existsSync(path)
+  if (!exists && !options.allowCreate) throw new Error(`Database does not exist: ${path}`)
+  if (path !== ':memory:' && !exists) mkdirSync(dirname(path), { recursive: true })
+
+  const runtime = openDatabase(':memory:', { wal: false })
+  try {
+    assertRuntimeSqliteVersion(runtime, options.minimumSqliteVersion ?? MINIMUM_SQLITE_VERSION)
+  } finally {
+    runtime.close()
+  }
+
+  const database = openDatabase(path, { fileMustExist: exists && path !== ':memory:' })
+  try {
+    runMigrations(database)
+    return database.prepare('SELECT MAX(version) AS version FROM schema_migrations').get().version
+  } finally {
+    database.close()
+  }
+}
+
+async function main() {
+  const path = resolveDatabasePath()
+  if (process.env.NODE_ENV === 'production') {
+    const { preflightProductionDatabase } = await import('./preflight.js')
+    preflightProductionDatabase(path, { mountPath: process.env.RAILWAY_VOLUME_MOUNT_PATH })
+  }
+  const version = migrateDatabase(path, { allowCreate: process.env.NODE_ENV !== 'production' })
+  console.log(`Database schema ready at version ${version}`)
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.error(error.message)
+    process.exitCode = 1
+  })
+}

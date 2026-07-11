@@ -5,12 +5,25 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { openApplicationDatabase } from './db.js'
 import { calculatePeriodSummary, generateContributionPeriods, summarizePeriods, validatePaymentAllocations } from './accounting.js'
-import { hashPassword, verifyPassword, signToken, requireAuth, requireAdmin } from './auth.js'
+import { signToken, requireAuth, requireAdmin } from './auth.js'
+import {
+  argon2WritesEnabled,
+  hashPassword,
+  needsPasswordRehash,
+  validatePassword,
+  verifyLoginPassword,
+  verifyPassword,
+} from './security/passwords.js'
+import { finalizeLoginAttempt, isAccountLocked } from './security/lockout.js'
+import { clientRateLimitKeys, configureTrustProxy, consumeLoginRateLimit } from './security/rate-limit.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const DIST_DIR = join(__dirname, '..', 'dist')
 const now = () => new Date().toISOString()
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
+const LOGIN_ERROR = 'ভুল ইউজারনেম বা পাসওয়ার্ড'
+const PASSWORD_POLICY_ERROR = 'পাসওয়ার্ড কমপক্ষে ১২ অক্ষর হতে হবে এবং সাধারণ পাসওয়ার্ড ব্যবহার করা যাবে না'
+const asyncRoute = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next)
 const publicUser = (user) => ({
   id: user.id,
   username: user.username,
@@ -299,9 +312,12 @@ function financeSettings(database) {
   return { loanDue }
 }
 
-export function createApp(database) {
+export function createApp(database, options = {}) {
   if (!database) throw new Error('createApp requires an explicit database connection')
+  const env = options.env ?? process.env
+  const allowArgon2Writes = argon2WritesEnabled(env)
   const app = express()
+  configureTrustProxy(app, env)
   app.use(cors())
   app.use(express.json({ limit: '1mb' }))
   const currentAuth = (req, res, next) => requireAuth(req, res, () => {
@@ -312,15 +328,29 @@ export function createApp(database) {
   })
 
   // ---------- Auth ----------
-  app.post('/api/auth/login', (req, res) => {
-    const { username, password } = req.body || {}
-    if (!username || !password) return res.status(400).json({ error: 'ইউজারনেম ও পাসওয়ার্ড দিন' })
-    const user = database.prepare('SELECT * FROM users WHERE username = ?').get(username)
-    if (!user || !user.active || !verifyPassword(password, user.password_hash)) {
-      return res.status(401).json({ error: 'ভুল ইউজারনেম বা পাসওয়ার্ড' })
+  app.post('/api/auth/login', asyncRoute(async (req, res) => {
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim().slice(0, 160) : ''
+    const password = typeof req.body?.password === 'string' ? req.body.password : ''
+    const rateLimit = consumeLoginRateLimit(database, clientRateLimitKeys(req.ip), options.loginRateLimit)
+    if (!rateLimit.allowed) return res.status(429).json({ error: LOGIN_ERROR })
+    const user = username ? database.prepare('SELECT * FROM users WHERE username = ?').get(username) : null
+    const passwordValid = await verifyLoginPassword(password, user?.password_hash)
+
+    if (!user) return res.status(401).json({ error: LOGIN_ERROR })
+
+    let replacementHash = null
+    if (passwordValid && user.active && !isAccountLocked(user) && allowArgon2Writes && needsPasswordRehash(user.password_hash)) {
+      replacementHash = await hashPassword(password, { argon2Writes: true })
     }
-    res.json({ token: signToken(user), user: publicUser(user) })
-  })
+    const result = finalizeLoginAttempt(database, {
+      userId: user.id,
+      expectedHash: user.password_hash,
+      passwordValid,
+      replacementHash,
+    }, options.accountLockout)
+    if (!result.authenticated) return res.status(401).json({ error: LOGIN_ERROR })
+    res.json({ token: signToken(result.user), user: publicUser(result.user) })
+  }))
 
   app.get('/api/auth/me', currentAuth, (req, res) => {
     const user = database.prepare('SELECT * FROM users WHERE id = ?').get(req.user.sub)
@@ -328,47 +358,49 @@ export function createApp(database) {
     res.json({ user: publicUser(user) })
   })
 
-  app.post('/api/auth/password', currentAuth, (req, res) => {
+  app.post('/api/auth/password', currentAuth, asyncRoute(async (req, res) => {
     const { currentPassword, newPassword } = req.body || {}
-    if (!newPassword || newPassword.length < 6) return res.status(400).json({ error: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষর' })
+    if (!validatePassword(newPassword).ok) return res.status(400).json({ error: PASSWORD_POLICY_ERROR })
     const user = database.prepare('SELECT * FROM users WHERE id = ?').get(req.user.sub)
-    if (!user || !verifyPassword(currentPassword || '', user.password_hash)) return res.status(400).json({ error: 'বর্তমান পাসওয়ার্ড ভুল' })
-    database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), user.id)
+    if (!user || !await verifyPassword(currentPassword || '', user.password_hash)) return res.status(400).json({ error: 'বর্তমান পাসওয়ার্ড ভুল' })
+    const passwordHash = await hashPassword(newPassword, { argon2Writes: allowArgon2Writes })
+    database.prepare('UPDATE users SET password_hash = ?, failed_login_attempts=0, locked_until=NULL, last_failed_login_at=NULL WHERE id = ?')
+      .run(passwordHash, user.id)
     res.json({ ok: true })
-  })
+  }))
 
   // ---------- Users ----------
   app.get('/api/users', currentAuth, requireAdmin, (_req, res) => {
     res.json({ users: database.prepare('SELECT * FROM users ORDER BY created_at').all().map(publicUser) })
   })
 
-  app.post('/api/users', currentAuth, requireAdmin, (req, res) => {
+  app.post('/api/users', currentAuth, requireAdmin, asyncRoute(async (req, res) => {
     const { username, password, role } = req.body || {}
     if (!username || !password) return res.status(400).json({ error: 'ইউজারনেম ও পাসওয়ার্ড দিন' })
-    if (password.length < 6) return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষর' })
+    if (!validatePassword(password).ok) return res.status(400).json({ error: PASSWORD_POLICY_ERROR })
     if (database.prepare('SELECT id FROM users WHERE username = ?').get(username)) return res.status(409).json({ error: 'এই ইউজারনেম আগে থেকেই আছে' })
+    const passwordHash = await hashPassword(password, { argon2Writes: allowArgon2Writes })
     const info = database.prepare('INSERT INTO users (username,password_hash,role,active,created_at) VALUES (?,?,?,1,?)')
-      .run(username, hashPassword(password), role === 'admin' ? 'admin' : 'editor', now())
+      .run(username, passwordHash, role === 'admin' ? 'admin' : 'editor', now())
     res.status(201).json({ user: publicUser(database.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid)) })
-  })
+  }))
 
-  app.patch('/api/users/:id', currentAuth, requireAdmin, (req, res) => {
+  app.patch('/api/users/:id', currentAuth, requireAdmin, asyncRoute(async (req, res) => {
     const id = Number(req.params.id)
     const user = database.prepare('SELECT * FROM users WHERE id = ?').get(id)
     if (!user) return res.status(404).json({ error: 'ব্যবহারকারী পাওয়া যায়নি' })
     const { role, active, password } = req.body || {}
+    if (password && !validatePassword(password).ok) return res.status(400).json({ error: PASSWORD_POLICY_ERROR })
+    const passwordHash = password ? await hashPassword(password, { argon2Writes: allowArgon2Writes }) : null
     if ((role === 'editor' || active === false) && user.role === 'admin') {
       const admins = database.prepare("SELECT COUNT(*) AS n FROM users WHERE role='admin' AND active=1").get().n
       if (admins <= 1) return res.status(400).json({ error: 'শেষ সক্রিয় অ্যাডমিনকে পরিবর্তন করা যাবে না' })
     }
     if (role === 'admin' || role === 'editor') database.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, id)
     if (typeof active === 'boolean') database.prepare('UPDATE users SET active = ? WHERE id = ?').run(active ? 1 : 0, id)
-    if (password) {
-      if (password.length < 6) return res.status(400).json({ error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষর' })
-      database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(password), id)
-    }
+    if (passwordHash) database.prepare('UPDATE users SET password_hash = ?, failed_login_attempts=0, locked_until=NULL, last_failed_login_at=NULL WHERE id = ?').run(passwordHash, id)
     res.json({ user: publicUser(database.prepare('SELECT * FROM users WHERE id = ?').get(id)) })
-  })
+  }))
 
   // ---------- Transactions and public finance ----------
   app.get('/api/transactions', (_req, res) => {

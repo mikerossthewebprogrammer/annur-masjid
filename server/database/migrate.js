@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { openDatabase, resolveDatabasePath } from './open.js'
 import { MINIMUM_SQLITE_VERSION, assertRuntimeSqliteVersion } from './validate.js'
 
-export const CURRENT_SCHEMA_VERSION = 4
+export const CURRENT_SCHEMA_VERSION = 5
 
 const now = () => new Date().toISOString()
 
@@ -156,6 +156,25 @@ export const migrations = [
     up(database) {
       addColumn(database, 'contribution_payments', 'request_key TEXT')
       database.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_request_key ON contribution_payments(request_key) WHERE request_key IS NOT NULL')
+    },
+  },
+  {
+    version: 5,
+    name: 'login_abuse_controls',
+    up(database) {
+      addColumn(database, 'users', 'failed_login_attempts INTEGER NOT NULL DEFAULT 0')
+      addColumn(database, 'users', 'locked_until TEXT')
+      addColumn(database, 'users', 'last_failed_login_at TEXT')
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS login_rate_limits (
+          key TEXT PRIMARY KEY,
+          window_started_at TEXT NOT NULL,
+          attempt_count INTEGER NOT NULL DEFAULT 0,
+          blocked_until TEXT,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_login_rate_limits_updated ON login_rate_limits(updated_at);
+      `)
     },
   },
 ]

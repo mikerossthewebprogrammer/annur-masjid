@@ -60,8 +60,10 @@ test('alert publisher is isolated from backup data and infrastructure administra
   assert.match(publisher, /Effect: Allow[\s\S]*sns:Publish/)
   assert.match(publisher, /Effect: Allow[\s\S]*cloudwatch:PutMetricData/)
   assert.match(publisher, /cloudwatch:namespace: AnnurMasjid\/Backups/)
+  assert.match(publisher, /UseTopicEncryptionOnlyThroughSns[\s\S]*kms:GenerateDataKey/)
+  assert.match(publisher, /kms:ViaService/)
+  assert.match(publisher, /kms:EncryptionContext:aws:sns:topicArn/)
   assert.match(publisher, /Effect: Deny[\s\S]*s3:\*/)
-  assert.match(publisher, /kms:Decrypt/)
   assert.match(publisher, /sns:DeleteTopic/)
 
   const writerStart = template.indexOf('  SnapshotWriterUser:')

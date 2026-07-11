@@ -565,12 +565,20 @@ Resources:
                 Condition:
                   StringEquals:
                     cloudwatch:namespace: AnnurMasjid/Backups
+              - Sid: UseTopicEncryptionOnlyThroughSns
+                Effect: Allow
+                Action:
+                  - kms:Decrypt
+                  - kms:GenerateDataKey
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub "sns.${AWS::Region}.amazonaws.com"
+                    kms:EncryptionContext:aws:sns:topicArn: !Ref BackupSecurityEventsTopic
               - Sid: DenyRecoveryDataAndAdministration
                 Effect: Deny
                 Action:
                   - s3:*
-                  - kms:Decrypt
-                  - kms:GenerateDataKey
                   - kms:DisableKey
                   - kms:PutKeyPolicy
                   - kms:ScheduleKeyDeletion

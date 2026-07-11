@@ -288,13 +288,6 @@ Resources:
                   - kms:Encrypt
                   - kms:GenerateDataKey
                 Resource: !GetAtt SnapshotKmsKey.Arn
-              - Sid: PublishBackupHealthMetric
-                Effect: Allow
-                Action: cloudwatch:PutMetricData
-                Resource: "*"
-                Condition:
-                  StringEquals:
-                    cloudwatch:namespace: AnnurMasjid/Backups
               - Sid: ExplicitlyDenyRecoveryAndAdministration
                 Effect: Deny
                 Action:
@@ -550,6 +543,42 @@ Resources:
       KmsMasterKeyId: alias/aws/sns
       TopicName: !Sub "${ProjectSlug}-backup-security-events"
 
+  AlertPublisherUser:
+    Type: AWS::IAM::User
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Path: /annur-masjid/runtime/
+      Policies:
+        - PolicyName: PublishSanitizedRecoveryHealthOnly
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: PublishSanitizedEvents
+                Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref BackupSecurityEventsTopic
+              - Sid: PublishRecoveryHealthMetrics
+                Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    cloudwatch:namespace: AnnurMasjid/Backups
+              - Sid: DenyRecoveryDataAndAdministration
+                Effect: Deny
+                Action:
+                  - s3:*
+                  - kms:Decrypt
+                  - kms:GenerateDataKey
+                  - kms:DisableKey
+                  - kms:PutKeyPolicy
+                  - kms:ScheduleKeyDeletion
+                  - sns:DeleteTopic
+                  - sns:SetTopicAttributes
+                  - sns:Subscribe
+                Resource: "*"
+
   DailySnapshotDeadManAlarm:
     Type: AWS::CloudWatch::Alarm
     Condition: CreateDeadManAlarm
@@ -595,6 +624,9 @@ Outputs:
   BackupSecurityEventsTopicArn:
     Description: Add an approved external subscription out-of-band; this template assumes no destination.
     Value: !Ref BackupSecurityEventsTopic
+  AlertPublisherUserName:
+    Description: Create and rotate this user's access key separately from backup and replication credentials.
+    Value: !Ref AlertPublisherUser
   DeadManMetricContract:
     Description: Publish DailySnapshotAgeSeconds with Environment=production; enable the alarm only after heartbeat delivery is proven.
     Value: AnnurMasjid/Backups:DailySnapshotAgeSeconds:Environment=production

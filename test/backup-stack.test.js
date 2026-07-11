@@ -39,7 +39,7 @@ test('snapshot writer has explicit no-read, no-decrypt, no-delete boundaries', a
 
 test('template separates principals and includes external event and dead-man plumbing', async () => {
   const template = await readFile(templatePath, 'utf8')
-  for (const logicalId of ['SnapshotWriterUser', 'LitestreamUser', 'ExternalVerifierRole', 'RecoveryRole']) {
+  for (const logicalId of ['SnapshotWriterUser', 'LitestreamUser', 'AlertPublisherUser', 'ExternalVerifierRole', 'RecoveryRole']) {
     assert.match(template, new RegExp(`  ${logicalId}:`))
   }
   assert.match(template, /AWS::SNS::Topic/)
@@ -49,6 +49,24 @@ test('template separates principals and includes external event and dead-man plu
   assert.match(template, /Prefix: snapshots\/daily\//)
   assert.match(template, /Prefix: snapshots\/monthly\//)
   assert.match(template, /Prefix: snapshots\/annual\//)
+})
+
+test('alert publisher is isolated from backup data and infrastructure administration', async () => {
+  const template = await readFile(templatePath, 'utf8')
+  const start = template.indexOf('  AlertPublisherUser:')
+  const end = template.indexOf('\n  DailySnapshotDeadManAlarm:', start)
+  const publisher = template.slice(start, end)
+
+  assert.match(publisher, /Effect: Allow[\s\S]*sns:Publish/)
+  assert.match(publisher, /Effect: Allow[\s\S]*cloudwatch:PutMetricData/)
+  assert.match(publisher, /cloudwatch:namespace: AnnurMasjid\/Backups/)
+  assert.match(publisher, /Effect: Deny[\s\S]*s3:\*/)
+  assert.match(publisher, /kms:Decrypt/)
+  assert.match(publisher, /sns:DeleteTopic/)
+
+  const writerStart = template.indexOf('  SnapshotWriterUser:')
+  const writerEnd = template.indexOf('\n  LitestreamUser:', writerStart)
+  assert.doesNotMatch(template.slice(writerStart, writerEnd), /cloudwatch:PutMetricData/)
 })
 
 test('external verifier can inspect object metadata but cannot decrypt or mutate it', async () => {

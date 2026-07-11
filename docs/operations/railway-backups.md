@@ -78,7 +78,7 @@ Create a GitHub environment named `production`, require authorized reviewers, pr
 
 Environment secrets:
 
-- `RAILWAY_TOKEN`: scoped Railway token that can read the exact volume, create/list backups, query workflow status, and deploy the exact service.
+- `RAILWAY_TOKEN`: scoped Railway account/workspace token that can read the exact volume, create/list backups, query workflow status, and deploy the exact service. If a project token is used instead, set `RAILWAY_TOKEN_TYPE=project` so the gate sends Railway's `Project-Access-Token` header.
 - `BACKUP_GATE_ATTESTATION_SECRET`: independent random value of at least 32 bytes.
 - `BACKUP_ALERT_WEBHOOK_URL`: optional HTTPS endpoint outside Railway. Leave unset until a destination is chosen.
 
@@ -89,6 +89,7 @@ Environment variables:
 - `RAILWAY_SERVICE_ID`
 - `RAILWAY_VOLUME_ID`
 - `RAILWAY_VOLUME_INSTANCE_ID`
+- `RAILWAY_TOKEN_TYPE`: `account` (default bearer header) or `project` (`Project-Access-Token` header).
 - `BACKUP_ALERT_REQUIRED`: set `true` only after the external endpoint is operational and its availability is accepted as a deployment dependency.
 
 Disable immediate GitHub autodeploy in Railway. Restrict dashboard deploy access. The production path is `.github/workflows/deploy-production.yml`, launched manually from `main`. A workflow run:

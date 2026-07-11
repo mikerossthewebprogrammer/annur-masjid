@@ -140,6 +140,23 @@ test('createBackupGate fails closed on GraphQL errors without exposing the token
   )
 })
 
+test('project tokens use Railway project-token authentication', async () => {
+  let observedHeaders
+  const fetchImpl = async (_url, options) => {
+    observedHeaders = options.headers
+    return jsonResponse({ errors: [{ message: 'stop after authentication check' }] })
+  }
+  await assert.rejects(createBackupGate({
+    endpoint: 'https://backboard.railway.com/graphql/v2',
+    token: 'project-token',
+    tokenType: 'project',
+    context,
+    fetchImpl,
+  }))
+  assert.equal(observedHeaders['Project-Access-Token'], 'project-token')
+  assert.equal(observedHeaders.Authorization, undefined)
+})
+
 test('signed attestation is bound, expires, and can be consumed only once', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'backup-gate-'))
   const attestationPath = join(directory, 'attestation.json')

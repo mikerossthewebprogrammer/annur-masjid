@@ -100,13 +100,15 @@ export function validateVolumeInstance(volume, expected) {
   }
 }
 
-async function graphql({ endpoint, token, query, variables, fetchImpl }) {
+async function graphql({ endpoint, token, tokenType, query, variables, fetchImpl }) {
   let response
   try {
     response = await fetchImpl(endpoint, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${token}`,
+        ...(tokenType === 'project'
+          ? { 'Project-Access-Token': token }
+          : { Authorization: `Bearer ${token}` }),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ query, variables }),
@@ -140,6 +142,7 @@ async function listBackups(client) {
 export async function createBackupGate({
   endpoint = DEFAULT_ENDPOINT,
   token,
+  tokenType = 'account',
   context,
   fetchImpl = fetch,
   now = Date.now,
@@ -148,7 +151,8 @@ export async function createBackupGate({
   timeoutMs = 10 * 60_000,
 }) {
   requireValue(token, 'RAILWAY_TOKEN')
-  const client = { endpoint, token, context, fetchImpl }
+  if (!['account', 'project'].includes(tokenType)) throw new Error('RAILWAY_TOKEN_TYPE must be account or project')
+  const client = { endpoint, token, tokenType, context, fetchImpl }
   const volumeData = await graphql({
     ...client,
     query: VOLUME_QUERY,
@@ -375,6 +379,7 @@ async function runCli(argv = process.argv.slice(2), env = process.env) {
     const result = await createBackupGate({
       endpoint: env.RAILWAY_API_ENDPOINT || DEFAULT_ENDPOINT,
       token: requireValue(env.RAILWAY_TOKEN, 'RAILWAY_TOKEN'),
+      tokenType: env.RAILWAY_TOKEN_TYPE || 'account',
       context,
       pollIntervalMs: positiveInteger(env.BACKUP_GATE_POLL_INTERVAL_MS, 2_000, 'BACKUP_GATE_POLL_INTERVAL_MS'),
       timeoutMs: positiveInteger(env.BACKUP_GATE_TIMEOUT_MS, 10 * 60_000, 'BACKUP_GATE_TIMEOUT_MS'),

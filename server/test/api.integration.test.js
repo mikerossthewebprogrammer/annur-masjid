@@ -19,7 +19,13 @@ async function withServer(run) {
   const editorToken = signToken({ id: 2, username: 'editor', role: 'editor' })
   const requestWithToken = (authToken, path, options = {}) => fetch(`${baseUrl}${path}`, {
     ...options,
-    headers: { authorization: `Bearer ${authToken}`, 'content-type': 'application/json', ...options.headers },
+    headers: {
+      authorization: `Bearer ${authToken}`,
+      'content-type': 'application/json',
+      origin: 'http://localhost:5173',
+      'sec-fetch-site': 'same-origin',
+      ...options.headers,
+    },
   })
   const request = (path, options = {}) => requestWithToken(token, path, options)
   const requestAsEditor = (path, options = {}) => requestWithToken(editorToken, path, options)

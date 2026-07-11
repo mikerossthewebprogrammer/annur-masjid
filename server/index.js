@@ -5,12 +5,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { KMSClient } from '@aws-sdk/client-kms'
 import { S3Client } from '@aws-sdk/client-s3'
-import { openApplicationDatabase } from './db.js'
+import { CloudWatchClient } from '@aws-sdk/client-cloudwatch'
+import { openApplicationDatabase, resolveDatabasePath } from './db.js'
 import { createBackupAlerts, sanitizeBackupError } from './backup/alerts.js'
 import { createBackupScheduler } from './backup/scheduler.js'
+import { startLitestreamMonitor } from './litestream/status.js'
 import { runBackupPipeline } from './backup/snapshot.js'
 import { calculatePeriodSummary, generateContributionPeriods, summarizePeriods, validatePaymentAllocations } from './accounting.js'
-import { signToken, requireAuth, requireAdmin } from './auth.js'
+import { createAuthBoundary, requireAdmin } from './auth.js'
 import {
   argon2WritesEnabled,
   hashPassword,
@@ -21,6 +23,8 @@ import {
 } from './security/passwords.js'
 import { finalizeLoginAttempt, isAccountLocked } from './security/lockout.js'
 import { clientRateLimitKeys, configureTrustProxy, consumeLoginRateLimit } from './security/rate-limit.js'
+import { purposeCredentials } from './security/aws-credentials.js'
+import { revokeUserSessions } from './security/sessions.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const DIST_DIR = join(__dirname, '..', 'dist')
@@ -323,14 +327,22 @@ export function createApp(database, options = {}) {
   const allowArgon2Writes = argon2WritesEnabled(env)
   const app = express()
   configureTrustProxy(app, env)
-  app.use(cors())
+  const auth = createAuthBoundary(database, { env })
+  app.use(cors({
+    credentials: true,
+    origin(origin, callback) {
+      callback(null, !origin || auth.origins.has(origin.replace(/\/$/, '')))
+    },
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Client-Auth-Version'],
+  }))
   app.use(express.json({ limit: '1mb' }))
-  const currentAuth = (req, res, next) => requireAuth(req, res, () => {
-    const user = database.prepare('SELECT id,username,role,active FROM users WHERE id=?').get(req.user.sub)
-    if (!user?.active) return res.status(401).json({ error: 'অ্যাকাউন্ট নিষ্ক্রিয়' })
-    req.user = { ...req.user, username: user.username, role: user.role }
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/api/auth/')) res.setHeader('Cache-Control', 'no-store')
     next()
   })
+  app.use(auth.loadAuthentication)
+  app.use(auth.requestBoundary)
+  const currentAuth = auth.requireAuth
 
   // ---------- Auth ----------
   app.post('/api/auth/login', asyncRoute(async (req, res) => {
@@ -354,13 +366,24 @@ export function createApp(database, options = {}) {
       replacementHash,
     }, options.accountLockout)
     if (!result.authenticated) return res.status(401).json({ error: LOGIN_ERROR })
-    res.json({ token: signToken(result.user), user: publicUser(result.user) })
+    const session = auth.issueSession(req, res, result.user)
+    res.json({
+      user: publicUser(result.user),
+      csrfToken: session.csrfToken,
+    })
   }))
 
+  app.get('/api/auth/session', currentAuth, auth.requireSession, (req, res) => {
+    res.json({ user: publicUser(req.user), csrfToken: req.session.csrfToken })
+  })
+
   app.get('/api/auth/me', currentAuth, (req, res) => {
-    const user = database.prepare('SELECT * FROM users WHERE id = ?').get(req.user.sub)
-    if (!user || !user.active) return res.status(401).json({ error: 'অ্যাকাউন্ট নিষ্ক্রিয়' })
-    res.json({ user: publicUser(user) })
+    res.json({ user: publicUser(req.user) })
+  })
+
+  app.post('/api/auth/logout', currentAuth, (req, res) => {
+    auth.clearSession(req, res)
+    res.json({ ok: true })
   })
 
   app.post('/api/auth/password', currentAuth, asyncRoute(async (req, res) => {
@@ -369,8 +392,12 @@ export function createApp(database, options = {}) {
     const user = database.prepare('SELECT * FROM users WHERE id = ?').get(req.user.sub)
     if (!user || !await verifyPassword(currentPassword || '', user.password_hash)) return res.status(400).json({ error: 'বর্তমান পাসওয়ার্ড ভুল' })
     const passwordHash = await hashPassword(newPassword, { argon2Writes: allowArgon2Writes })
-    database.prepare('UPDATE users SET password_hash = ?, failed_login_attempts=0, locked_until=NULL, last_failed_login_at=NULL WHERE id = ?')
-      .run(passwordHash, user.id)
+    database.transaction(() => {
+      database.prepare('UPDATE users SET password_hash = ?, failed_login_attempts=0, locked_until=NULL, last_failed_login_at=NULL WHERE id = ?')
+        .run(passwordHash, user.id)
+      revokeUserSessions(database, user.id, 'password_changed')
+    })()
+    auth.clearSession(req, res, 'password_changed')
     res.json({ ok: true })
   }))
 
@@ -401,9 +428,13 @@ export function createApp(database, options = {}) {
       const admins = database.prepare("SELECT COUNT(*) AS n FROM users WHERE role='admin' AND active=1").get().n
       if (admins <= 1) return res.status(400).json({ error: 'শেষ সক্রিয় অ্যাডমিনকে পরিবর্তন করা যাবে না' })
     }
-    if (role === 'admin' || role === 'editor') database.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, id)
-    if (typeof active === 'boolean') database.prepare('UPDATE users SET active = ? WHERE id = ?').run(active ? 1 : 0, id)
-    if (passwordHash) database.prepare('UPDATE users SET password_hash = ?, failed_login_attempts=0, locked_until=NULL, last_failed_login_at=NULL WHERE id = ?').run(passwordHash, id)
+    const securityChanged = role === 'admin' || role === 'editor' || typeof active === 'boolean' || !!passwordHash
+    database.transaction(() => {
+      if (role === 'admin' || role === 'editor') database.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, id)
+      if (typeof active === 'boolean') database.prepare('UPDATE users SET active = ? WHERE id = ?').run(active ? 1 : 0, id)
+      if (passwordHash) database.prepare('UPDATE users SET password_hash = ?, failed_login_attempts=0, locked_until=NULL, last_failed_login_at=NULL WHERE id = ?').run(passwordHash, id)
+      if (securityChanged) revokeUserSessions(database, id, 'account_security_changed')
+    })()
     res.json({ user: publicUser(database.prepare('SELECT * FROM users WHERE id = ?').get(id)) })
   }))
 
@@ -894,19 +925,24 @@ export const app = isMain ? createApp(runtimeDatabase) : null
 
 if (isMain) {
   const PORT = process.env.PORT || 3001
+  const alertCredentials = process.env.BACKUP_CLOUDWATCH_NAMESPACE
+    ? purposeCredentials(process.env, 'ALERT')
+    : null
+  const alerts = createBackupAlerts({
+    webhookUrl: process.env.BACKUP_ALERT_WEBHOOK_URL,
+    webhookToken: process.env.BACKUP_ALERT_WEBHOOK_TOKEN,
+    namespace: process.env.BACKUP_CLOUDWATCH_NAMESPACE,
+    environment: process.env.RAILWAY_ENVIRONMENT_NAME,
+    cloudWatchClient: alertCredentials ? new CloudWatchClient({ credentials: alertCredentials }) : null,
+  })
   let backupScheduler = null
   if (process.env.BACKUP_ENABLED === 'true') {
     for (const name of ['BACKUP_KMS_KEY_ID', 'BACKUP_S3_KMS_KEY_ID', 'BACKUP_S3_BUCKET']) {
       if (!process.env[name]) throw new Error(`${name} is required when BACKUP_ENABLED=true`)
     }
-    const alerts = createBackupAlerts({
-      webhookUrl: process.env.BACKUP_ALERT_WEBHOOK_URL,
-      webhookToken: process.env.BACKUP_ALERT_WEBHOOK_TOKEN,
-      namespace: process.env.BACKUP_CLOUDWATCH_NAMESPACE,
-      environment: process.env.RAILWAY_ENVIRONMENT_NAME,
-    })
-    const kmsClient = new KMSClient({})
-    const s3Client = new S3Client({})
+    const backupCredentials = purposeCredentials(process.env, 'BACKUP')
+    const kmsClient = new KMSClient({ credentials: backupCredentials })
+    const s3Client = new S3Client({ credentials: backupCredentials })
     backupScheduler = createBackupScheduler({
       database: runtimeDatabase,
       ownerId: `app-${randomUUID()}`,
@@ -931,8 +967,19 @@ if (isMain) {
   }
 
   const server = app.listen(PORT, () => console.log(`API listening on http://localhost:${PORT}`))
+  const litestreamMonitor = process.env.NODE_ENV === 'production' && process.env.LITESTREAM_MONITOR_ENABLED !== 'false'
+    ? startLitestreamMonitor({
+        databasePath: resolveDatabasePath(),
+        metricsUrl: process.env.LITESTREAM_METRICS_URL,
+        maxLagSeconds: Number(process.env.LITESTREAM_MAX_LAG_SECONDS) || 300,
+        intervalMs: Number(process.env.LITESTREAM_MONITOR_INTERVAL_MS) || 60_000,
+        alerts,
+        onAlertError: (error) => console.error('Litestream notification failed', sanitizeBackupError(error)),
+      })
+    : null
   const shutdown = () => {
     backupScheduler?.stop()
+    litestreamMonitor?.stop()
     server.close(() => {
       runtimeDatabase.close()
       process.exitCode = 0

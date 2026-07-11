@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { openDatabase, resolveDatabasePath } from './open.js'
 import { MINIMUM_SQLITE_VERSION, assertRuntimeSqliteVersion } from './validate.js'
 
-export const CURRENT_SCHEMA_VERSION = 6
+export const CURRENT_SCHEMA_VERSION = 7
 
 const now = () => new Date().toISOString()
 
@@ -197,6 +197,30 @@ export const migrations = [
         );
         CREATE INDEX IF NOT EXISTS idx_backup_runs_day_stage ON backup_runs(backup_day, stage);
         CREATE INDEX IF NOT EXISTS idx_backup_runs_lease ON backup_runs(stage, lease_expires_at);
+      `)
+    },
+  },
+  {
+    version: 7,
+    name: 'revocable_browser_sessions',
+    up(database) {
+      addColumn(database, 'users', 'auth_epoch INTEGER NOT NULL DEFAULT 0')
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS sessions (
+          id TEXT PRIMARY KEY,
+          token_hash TEXT UNIQUE NOT NULL,
+          csrf_hash TEXT NOT NULL,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          auth_epoch INTEGER NOT NULL,
+          created_at TEXT NOT NULL,
+          last_seen_at TEXT NOT NULL,
+          idle_expires_at TEXT NOT NULL,
+          absolute_expires_at TEXT NOT NULL,
+          revoked_at TEXT,
+          revoked_reason TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_sessions_user_active ON sessions(user_id, revoked_at);
+        CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(absolute_expires_at, idle_expires_at);
       `)
     },
   },

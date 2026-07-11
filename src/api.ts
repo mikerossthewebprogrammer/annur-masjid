@@ -1,15 +1,22 @@
-// Thin fetch wrapper around the backend API. The JWT lives in localStorage and
-// is attached to every request; a 401 clears it so the UI falls back to login.
+// Thin credentialed fetch wrapper. Authentication is held only in an HttpOnly
+// cookie; the session-bound CSRF proof remains in memory for this page lifetime.
 import type { Txn } from './data/transactions'
 
 const TOKEN_KEY = 'annur_token'
+const CLIENT_AUTH_VERSION = '2'
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+let csrfProof: string | null = null
 
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY)
+export function clearLegacyAuthStorage() {
+  localStorage.removeItem(TOKEN_KEY)
 }
-export function setToken(t: string | null) {
-  if (t) localStorage.setItem(TOKEN_KEY, t)
-  else localStorage.removeItem(TOKEN_KEY)
+
+export function clearSessionProof() {
+  csrfProof = null
+}
+
+function setSessionProof(value: string | null) {
+  csrfProof = value
 }
 
 export type Role = 'admin' | 'editor'
@@ -147,15 +154,39 @@ export interface AuditEntry {
   createdAt: string
 }
 
-class ApiError extends Error {}
+class ApiError extends Error {
+  constructor(message: string, readonly status = 0, readonly code?: string) {
+    super(message)
+  }
+}
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+function notifySessionExpired() {
+  clearSessionProof()
+  window.dispatchEvent(new Event('annur:session-expired'))
+}
+
+async function forceClientUpgrade() {
+  clearLegacyAuthStorage()
+  clearSessionProof()
+  await Promise.allSettled([
+    'caches' in window ? caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key)))) : Promise.resolve(),
+    'serviceWorker' in navigator
+      ? navigator.serviceWorker.getRegistrations().then((registrations) => Promise.all(registrations.map((item) => item.unregister())))
+      : Promise.resolve(),
+  ])
+  window.location.reload()
+}
+
+async function request<T>(path: string, options: RequestInit = {}, allowCsrfRefresh = true): Promise<T> {
   const headers: Record<string, string> = { ...(options.headers as Record<string, string>) }
   if (options.body) headers['Content-Type'] = 'application/json'
-  const token = getToken()
-  if (token) headers.Authorization = `Bearer ${token}`
+  const method = (options.method || 'GET').toUpperCase()
+  if (!SAFE_METHODS.has(method)) {
+    headers['X-Client-Auth-Version'] = CLIENT_AUTH_VERSION
+    if (csrfProof) headers['X-CSRF-Token'] = csrfProof
+  }
 
-  const res = await fetch(`/api${path}`, { ...options, headers })
+  const res = await fetch(`/api${path}`, { ...options, headers, credentials: 'include' })
   let data: unknown = null
   try {
     data = await res.json()
@@ -163,24 +194,28 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     /* empty / non-JSON body */
   }
   if (!res.ok) {
-    if (res.status === 401) setToken(null)
-    const msg = (data as { error?: string })?.error || 'সার্ভার ত্রুটি'
-    throw new ApiError(msg)
+    const error = data as { error?: string; code?: string } | null
+    if (res.status === 426 || error?.code === 'CLIENT_UPGRADE_REQUIRED') void forceClientUpgrade()
+    if (res.status === 401) notifySessionExpired()
+    if (res.status === 403 && error?.code === 'CSRF_INVALID' && allowCsrfRefresh && path !== '/auth/session') {
+      const restored = await request<{ user: User; csrfToken: string }>('/auth/session', {}, false)
+      setSessionProof(restored.csrfToken)
+      return request<T>(path, options, false)
+    }
+    throw new ApiError(error?.error || 'সার্ভার ত্রুটি', res.status, error?.code)
   }
   return data as T
 }
 
 async function requestBlob(path: string): Promise<Blob> {
-  const headers: Record<string, string> = {}
-  const token = getToken()
-  if (token) headers.Authorization = `Bearer ${token}`
   const controller = new AbortController()
   const timeout = window.setTimeout(() => controller.abort(), 30_000)
   try {
-    const res = await fetch(`/api${path}`, { headers, signal: controller.signal })
+    const res = await fetch(`/api${path}`, { credentials: 'include', signal: controller.signal })
     if (!res.ok) {
-      if (res.status === 401) setToken(null)
-      throw new ApiError('ব্যাকআপ তৈরি করা যায়নি')
+      if (res.status === 401) notifySessionExpired()
+      if (res.status === 426) void forceClientUpgrade()
+      throw new ApiError('ব্যাকআপ তৈরি করা যায়নি', res.status)
     }
     return res.blob()
   } catch (error) {
@@ -204,12 +239,26 @@ function queryString(values: Record<string, string | number | undefined>) {
 
 export const api = {
   // auth
-  login: (username: string, password: string) =>
-    request<{ token: string; user: User }>('/auth/login', {
+  login: async (username: string, password: string) => {
+    const result = await request<{ user: User; csrfToken: string }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
-    }),
-  me: () => request<{ user: User }>('/auth/me'),
+    })
+    setSessionProof(result.csrfToken)
+    return result
+  },
+  session: async () => {
+    const result = await request<{ user: User; csrfToken: string }>('/auth/session')
+    setSessionProof(result.csrfToken)
+    return result
+  },
+  logout: async () => {
+    try {
+      return await request<{ ok: true }>('/auth/logout', { method: 'POST' })
+    } finally {
+      clearSessionProof()
+    }
+  },
   changePassword: (currentPassword: string, newPassword: string) =>
     request<{ ok: true }>('/auth/password', {
       method: 'POST',

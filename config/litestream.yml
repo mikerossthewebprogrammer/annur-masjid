@@ -1,0 +1,24 @@
+addr: "127.0.0.1:9090"
+
+logging:
+  level: info
+  type: json
+  stderr: true
+
+retention:
+  enabled: false
+
+validation:
+  interval: 5m
+
+dbs:
+  - path: ${DB_PATH}
+    monitor-interval: 1s
+    checkpoint-interval: 1m
+    busy-timeout: 5s
+    replica:
+      url: ${LITESTREAM_REPLICA_URL}
+      access-key-id: ${LITESTREAM_AWS_ACCESS_KEY_ID}
+      secret-access-key: ${LITESTREAM_AWS_SECRET_ACCESS_KEY}
+      sync-interval: 5s
+      auto-recover: false

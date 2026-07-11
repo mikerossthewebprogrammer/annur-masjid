@@ -24,14 +24,15 @@ test('migrates a legacy database without losing users, transactions, or settings
   const migrated = createDatabase(path, { seed: false })
   try {
     assert.deepEqual(
-      migrated.prepare('SELECT username, failed_login_attempts, locked_until, last_failed_login_at FROM users WHERE id=1').get(),
-      { username: 'keeper', failed_login_attempts: 0, locked_until: null, last_failed_login_at: null },
+      migrated.prepare('SELECT username, failed_login_attempts, locked_until, last_failed_login_at, auth_epoch FROM users WHERE id=1').get(),
+      { username: 'keeper', failed_login_attempts: 0, locked_until: null, last_failed_login_at: null, auth_epoch: 0 },
     )
     assert.equal(migrated.prepare("SELECT amount FROM transactions WHERE id='legacy-1'").get().amount, 500)
     assert.equal(migrated.prepare("SELECT value FROM settings WHERE key='custom'").get().value, 'preserve-me')
     assert.equal(migrated.prepare("SELECT visibility FROM transactions WHERE id='legacy-1'").get().visibility, 'public')
-    assert.equal(migrated.prepare('SELECT MAX(version) AS version FROM schema_migrations').get().version, 6)
+    assert.equal(migrated.prepare('SELECT MAX(version) AS version FROM schema_migrations').get().version, 7)
     assert.ok(migrated.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='login_rate_limits'").get())
+    assert.ok(migrated.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sessions'").get())
   } finally {
     migrated.close()
     rmSync(directory, { recursive: true, force: true })

@@ -1,4 +1,4 @@
-import { CloudWatchClient, PutMetricDataCommand } from '@aws-sdk/client-cloudwatch'
+import { PutMetricDataCommand } from '@aws-sdk/client-cloudwatch'
 
 export function sanitizeBackupError(error) {
   const code = String(error?.code || error?.name || 'backup_error').replace(/[^a-zA-Z0-9_.-]/g, '_').slice(0, 80)
@@ -11,7 +11,8 @@ export function sanitizeBackupError(error) {
 
 export function createBackupAlerts(options = {}) {
   const fetchImpl = options.fetch ?? globalThis.fetch
-  const cloudWatch = options.cloudWatchClient ?? (options.namespace ? new CloudWatchClient({}) : null)
+  if (options.namespace && !options.cloudWatchClient) throw new Error('Dedicated alert CloudWatch client is required')
+  const cloudWatch = options.cloudWatchClient ?? null
 
   async function event(type, details = {}) {
     const payload = {
@@ -21,6 +22,14 @@ export function createBackupAlerts(options = {}) {
       at: new Date().toISOString(),
       runId: details.runId,
       backupDay: details.backupDay,
+      litestream: details.litestream ? {
+        status: details.litestream.status,
+        checkedAt: details.litestream.checkedAt,
+        latestObjectAt: details.litestream.latestObjectAt,
+        pendingSyncSeconds: details.litestream.pendingSyncSeconds,
+        thresholdSeconds: details.litestream.thresholdSeconds,
+        errorCount: details.litestream.errorCount,
+      } : undefined,
       error: details.error ? sanitizeBackupError(details.error) : undefined,
     }
     if (!options.webhookUrl) return { delivered: false, reason: 'not-configured' }
@@ -50,5 +59,19 @@ export function createBackupAlerts(options = {}) {
     return { delivered: true }
   }
 
-  return { event, snapshotAge }
+  async function litestreamLag(observation, dimensions = []) {
+    if (!cloudWatch || !options.namespace) return { delivered: false, reason: 'not-configured' }
+    await cloudWatch.send(new PutMetricDataCommand({
+      Namespace: options.namespace,
+      MetricData: [{
+        MetricName: 'LitestreamReplicaLagSeconds',
+        Unit: 'Seconds',
+        Value: observation.pendingSyncSeconds ?? observation.thresholdSeconds + 1,
+        Dimensions: dimensions,
+      }],
+    }))
+    return { delivered: true }
+  }
+
+  return { event, snapshotAge, litestreamLag }
 }

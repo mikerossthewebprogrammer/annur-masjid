@@ -70,3 +70,60 @@ If any step fails, preserve non-secret logs, alert administrators, and investiga
 Production cutover is a separate, approved incident procedure. First preserve the verified restore artifact read-only. Make a second disposable copy and run `sanitizeRestoredDatabaseForCutover()` against that copy only. It advances the global authentication epoch placeholder, clears session/challenge tables when present, expires leases, and marks interrupted backup runs failed. Re-run validation after sanitation.
 
 Never sanitize or otherwise mutate the evidence artifact. Human approval, maintenance mode, a final pre-cutover backup, application configuration changes, and post-cutover validation are required before any production switch. The restore CLI deliberately does not automate those actions.
+
+## Litestream point-in-time restore
+
+Litestream is an independent low-RPO layer. It uses a separate S3 bucket, KMS key, and IAM role from immutable daily snapshots. Version 0.5.14 is pinned in the production image. The Railway runtime role needs `s3:GetBucketLocation`, `s3:ListBucket`, `s3:ListBucketMultipartUploads`, `s3:GetObject`, `s3:GetObjectVersion`, `s3:PutObject`, `s3:AbortMultipartUpload`, and `s3:ListMultipartUploadParts` only on the Litestream store, plus `kms:Decrypt`, `kms:DescribeKey`, `kms:Encrypt`, and `kms:GenerateDataKey` on its key. It must not have object-delete, retention-bypass, bucket-administration, or KMS-administration actions. Litestream therefore has a broader confidentiality boundary than the write-only daily snapshot role.
+
+Use separate recovery credentials and the exact replica URL recorded outside this repository. For these Litestream drill commands only, map the assumed recovery role's temporary access key and secret into `LITESTREAM_AWS_ACCESS_KEY_ID` and `LITESTREAM_AWS_SECRET_ACCESS_KEY` because the checked-in configuration intentionally refuses generic or snapshot-writer credentials. Unset them when the drill ends. Every target below must be a new file in a real, non-symlinked directory outside `/data`. Never add `-force` or restore directly to the live path.
+
+First generate a machine-readable plan without writing a database:
+
+```sh
+mkdir -m 700 /private/tmp/annur-litestream-drill
+litestream restore -config config/litestream.yml -dry-run -json \
+  -o /private/tmp/annur-litestream-drill/latest.sqlite \
+  "$LITESTREAM_REPLICA_URL" > /private/tmp/annur-litestream-drill/latest-plan.json
+```
+
+Review that `source`, `target_path`, transaction range, and file list are present. Treat replica URLs, object names, transaction IDs, and timestamps as operational metadata; keep the JSON evidence access-controlled and redacted when copied into the drill form.
+
+Restore the latest recoverable transaction into another new path:
+
+```sh
+litestream restore -config config/litestream.yml -json \
+  -o /private/tmp/annur-litestream-drill/latest-restored.sqlite \
+  "$LITESTREAM_REPLICA_URL"
+npm --prefix server run litestream:validate -- \
+  /private/tmp/annur-litestream-drill/latest-restored.sqlite
+```
+
+For a timestamp drill, choose an RFC3339 UTC timestamp after the first marker transaction and before a later marker. Dry-run it first, then restore to a second fresh path:
+
+```sh
+RECOVERY_TIMESTAMP=2026-07-11T12:34:00Z
+litestream restore -config config/litestream.yml -dry-run -json \
+  -timestamp "$RECOVERY_TIMESTAMP" \
+  -o /private/tmp/annur-litestream-drill/timestamp.sqlite \
+  "$LITESTREAM_REPLICA_URL"
+litestream restore -config config/litestream.yml -json \
+  -timestamp "$RECOVERY_TIMESTAMP" \
+  -o /private/tmp/annur-litestream-drill/timestamp-restored.sqlite \
+  "$LITESTREAM_REPLICA_URL"
+npm --prefix server run litestream:validate -- \
+  /private/tmp/annur-litestream-drill/timestamp-restored.sqlite
+```
+
+Confirm the earlier marker is present and the later marker is absent using approved read-only queries. Record the selected timestamp, Litestream TXID, integrity and foreign-key results, critical counts, accounting totals, actual RPO, and actual RTO. Preserve the restored files read-only until review, then securely delete them by the evidence deadline. A successful restore remains an isolated drill artifact, not authorization for live cutover.
+
+## Litestream status monitoring
+
+Do not treat the application child process, Litestream process, or age of the newest S3 object as proof that replication is current. An idle database correctly creates no new replica object. The application therefore polls Litestream 0.5.14's supported loopback Prometheus endpoint every 60 seconds for local TXID, sync count, sync errors, checkpoint errors, verification errors, and WAL size. If local TXID advances without sync progress for more than five minutes, or a supported error counter is non-zero, it sends a sanitized event and metric to the external destination. An unchanged TXID is healthy idle state, not lag.
+
+The monitor starts and stops with the supervised application lifecycle by default in production. Set `LITESTREAM_MAX_LAG_SECONDS=300`, `LITESTREAM_MONITOR_INTERVAL_MS=60000`, and the external webhook or CloudWatch namespace. `LITESTREAM_METRICS_URL`, if overridden, is restricted to the loopback `/metrics` endpoint. For a one-shot in-container diagnostic, run:
+
+```sh
+npm --prefix server run litestream:status
+```
+
+The emitted payload contains status, pending-sync seconds, threshold, error count, and timestamps; it omits database path, bucket, replica URL, object names, and credentials. The alert destination must be outside Railway and the primary database. Supported metrics demonstrate the local replication pipeline is progressing, while the quarterly latest/timestamp restore remains the authoritative end-to-end proof that remote history is usable.

@@ -8,7 +8,7 @@ This runbook covers the fast, same-environment recovery layer and the controlled
 - Production volume: `annur-masjid-volume`
 - Required mount: `/data`
 - Live database: `/data/data.sqlite`
-- Keep the service at one replica. Do not allow overlapping production mutations.
+- Keep the service at one replica. The container also holds a non-blocking advisory lock beside the database for the full Litestream-supervised application lifecycle; an overlapping owner exits before migration. Do not bypass this guard or allow overlapping production mutations.
 - Never wipe the volume as a cleanup step. Wiping it also removes its Railway backups.
 - Railway backups restore only into the same project and environment.
 - Restoring an older Railway backup removes newer Railway backups. Create and verify an off-site snapshot before any restore.
@@ -81,6 +81,11 @@ Environment secrets:
 - `RAILWAY_TOKEN`: scoped Railway account/workspace token that can read the exact volume, create/list backups, query workflow status, and deploy the exact service. If a project token is used instead, set `RAILWAY_TOKEN_TYPE=project` so the gate sends Railway's `Project-Access-Token` header.
 - `BACKUP_GATE_ATTESTATION_SECRET`: independent random value of at least 32 bytes.
 - `BACKUP_ALERT_WEBHOOK_URL`: optional HTTPS endpoint outside Railway. Leave unset until a destination is chosen.
+- `BACKUP_AWS_ACCESS_KEY_ID` / `BACKUP_AWS_SECRET_ACCESS_KEY`: snapshot-writer credentials used explicitly by only the encrypted daily snapshot S3/KMS clients.
+- `LITESTREAM_AWS_ACCESS_KEY_ID` / `LITESTREAM_AWS_SECRET_ACCESS_KEY`: separate Litestream-user credentials expanded only into the singular replica configuration.
+- `ALERT_AWS_ACCESS_KEY_ID` / `ALERT_AWS_SECRET_ACCESS_KEY`: a third purpose-specific credential pair required only when `BACKUP_CLOUDWATCH_NAMESPACE` is enabled.
+
+Do not configure generic `AWS_ACCESS_KEY_ID` or `AWS_SECRET_ACCESS_KEY` in Railway. Explicit purpose credentials prevent the snapshot writer, Litestream, and CloudWatch alert path from silently sharing or falling back to another role. The restore role remains outside Railway.
 
 Environment variables:
 

@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { api, getToken, setToken, type User } from '../api'
+import { api, clearLegacyAuthStorage, clearSessionProof, type User } from '../api'
 
 interface AuthValue {
   user: User | null
   loading: boolean
   login: (username: string, password: string) => Promise<void>
-  logout: () => void
+  logout: () => Promise<void>
   refresh: () => Promise<void>
 }
 
@@ -15,32 +15,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
 
-  // On mount, restore session from a stored token if present.
   useEffect(() => {
-    if (!getToken()) {
-      setLoading(false)
-      return
-    }
+    clearLegacyAuthStorage()
+    const expire = () => setUser(null)
+    window.addEventListener('annur:session-expired', expire)
     api
-      .me()
+      .session()
       .then((r) => setUser(r.user))
-      .catch(() => setToken(null))
+      .catch(() => clearSessionProof())
       .finally(() => setLoading(false))
+    return () => window.removeEventListener('annur:session-expired', expire)
   }, [])
 
   async function login(username: string, password: string) {
     const r = await api.login(username, password)
-    setToken(r.token)
     setUser(r.user)
   }
 
-  function logout() {
-    setToken(null)
-    setUser(null)
+  async function logout() {
+    try {
+      await api.logout()
+    } finally {
+      setUser(null)
+    }
   }
 
   async function refresh() {
-    const r = await api.me()
+    const r = await api.session()
     setUser(r.user)
   }
 

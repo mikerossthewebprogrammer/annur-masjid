@@ -27,7 +27,9 @@ async function close(server) {
 async function login(baseUrl, username, password, headers = {}) {
   const response = await fetch(`${baseUrl}/api/auth/login`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...headers },
+    headers: {
+      'content-type': 'application/json', origin: 'http://localhost:5173', 'sec-fetch-site': 'same-origin', ...headers,
+    },
     body: JSON.stringify({ username, password }),
   })
   return { status: response.status, body: await response.json() }
@@ -61,7 +63,7 @@ test('known and unknown failures are generic and account lockout is durable', as
     database.prepare("UPDATE users SET locked_until='2000-01-01T00:00:00.000Z' WHERE username='keeper'").run()
     const success = await login(second.baseUrl, 'keeper', 'Long unique passphrase 2026!')
     assert.equal(success.status, 200)
-    assert.ok(success.body.token)
+    assert.equal(success.body.token, undefined)
     const reset = database.prepare('SELECT failed_login_attempts, locked_until FROM users WHERE username=?').get('keeper')
     assert.equal(reset.failed_login_attempts, 0)
     assert.equal(reset.locked_until, null)
@@ -82,7 +84,10 @@ test('successful login can migrate bcrypt to Argon2id without removing bearer au
   try {
     const result = await login(running.baseUrl, 'keeper', 'Long unique passphrase 2026!')
     assert.equal(result.status, 200)
-    assert.ok(result.body.token)
+    assert.equal(result.body.token, undefined)
+    const bearer = signToken({ id: 1, username: 'keeper', role: 'admin' })
+    const me = await fetch(`${running.baseUrl}/api/auth/me`, { headers: { authorization: `Bearer ${bearer}` } })
+    assert.equal(me.status, 200)
     assert.match(database.prepare("SELECT password_hash FROM users WHERE username='keeper'").get().password_hash, /^\$argon2id\$/)
   } finally {
     await close(running.server)
@@ -98,7 +103,12 @@ test('every server password-write route applies the shared policy', async () => 
   const token = signToken({ id: 1, username: 'admin', role: 'admin' })
   const authorized = (path, body, method = 'POST') => fetch(`${running.baseUrl}${path}`, {
     method,
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+      origin: 'http://localhost:5173',
+      'sec-fetch-site': 'same-origin',
+    },
     body: JSON.stringify(body),
   })
   try {

@@ -28,6 +28,10 @@ export interface User {
   created_at: string
 }
 
+export type LoginResult =
+  | { authState: 'authenticated'; user: User; csrfToken: string }
+  | { authState: 'mfa_required' | 'enrollment_required'; user: User; challengeToken: string }
+
 export interface PrayerTimes {
   prayers: { name: string; ar: string; period: string; time: string; note: string }[]
   jumuah: string
@@ -165,6 +169,10 @@ function notifySessionExpired() {
   window.dispatchEvent(new Event('annur:session-expired'))
 }
 
+function notifyStepUpRequired() {
+  window.dispatchEvent(new Event('annur:step-up-required'))
+}
+
 async function forceClientUpgrade() {
   clearLegacyAuthStorage()
   clearSessionProof()
@@ -197,6 +205,7 @@ async function request<T>(path: string, options: RequestInit = {}, allowCsrfRefr
     const error = data as { error?: string; code?: string } | null
     if (res.status === 426 || error?.code === 'CLIENT_UPGRADE_REQUIRED') void forceClientUpgrade()
     if (res.status === 401) notifySessionExpired()
+    if (res.status === 403 && error?.code === 'STEP_UP_REQUIRED') notifyStepUpRequired()
     if (res.status === 403 && error?.code === 'CSRF_INVALID' && allowCsrfRefresh && path !== '/auth/session') {
       const restored = await request<{ user: User; csrfToken: string }>('/auth/session', {}, false)
       setSessionProof(restored.csrfToken)
@@ -213,9 +222,11 @@ async function requestBlob(path: string): Promise<Blob> {
   try {
     const res = await fetch(`/api${path}`, { credentials: 'include', signal: controller.signal })
     if (!res.ok) {
+      const error = await res.clone().json().catch(() => null) as { error?: string; code?: string } | null
       if (res.status === 401) notifySessionExpired()
       if (res.status === 426) void forceClientUpgrade()
-      throw new ApiError('ব্যাকআপ তৈরি করা যায়নি', res.status)
+      if (res.status === 403 && error?.code === 'STEP_UP_REQUIRED') notifyStepUpRequired()
+      throw new ApiError(error?.error || 'Export তৈরি করা যায়নি', res.status, error?.code)
     }
     return res.blob()
   } catch (error) {
@@ -240,9 +251,38 @@ function queryString(values: Record<string, string | number | undefined>) {
 export const api = {
   // auth
   login: async (username: string, password: string) => {
-    const result = await request<{ user: User; csrfToken: string }>('/auth/login', {
+    const result = await request<LoginResult>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
+    })
+    if (result.authState === 'authenticated') setSessionProof(result.csrfToken)
+    return result
+  },
+  startMfaEnrollment: (challengeToken: string) =>
+    request<{ factorId: string; secret: string; otpauthUri: string }>('/auth/mfa/enroll', {
+      method: 'POST', body: JSON.stringify({ challengeToken }),
+    }),
+  verifyMfaEnrollment: (challengeToken: string, factorId: string, code: string) =>
+    request<{ recoveryCodes: string[]; acknowledgementToken: string }>('/auth/mfa/enroll/verify', {
+      method: 'POST', body: JSON.stringify({ challengeToken, factorId, code }),
+    }),
+  acknowledgeMfaRecovery: async (challengeToken: string, factorId: string, acknowledgementToken: string) => {
+    const result = await request<{ authState: 'authenticated'; user: User; csrfToken: string }>('/auth/mfa/enroll/acknowledge', {
+      method: 'POST', body: JSON.stringify({ challengeToken, factorId, acknowledgementToken }),
+    })
+    setSessionProof(result.csrfToken)
+    return result
+  },
+  completeMfaChallenge: async (challengeToken: string, proof: { code?: string; recoveryCode?: string }) => {
+    const result = await request<{ authState: 'authenticated'; user: User; csrfToken: string }>('/auth/mfa/challenge', {
+      method: 'POST', body: JSON.stringify({ challengeToken, ...proof }),
+    })
+    setSessionProof(result.csrfToken)
+    return result
+  },
+  stepUp: async (password: string, proof: { code?: string; recoveryCode?: string }) => {
+    const result = await request<{ ok: true; csrfToken: string }>('/auth/step-up', {
+      method: 'POST', body: JSON.stringify({ password, ...proof }),
     })
     setSessionProof(result.csrfToken)
     return result

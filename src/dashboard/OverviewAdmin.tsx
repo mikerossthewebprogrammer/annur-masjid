@@ -46,7 +46,7 @@ export function OverviewAdmin({ onOpenTransactions, onOpenFamilies }: { onOpenTr
     setBackingUp(true)
     try {
       const blob = await api.downloadBackup()
-      downloadBlob(`annur-backup-${new Date().toISOString().slice(0, 10)}.json`, blob)
+      downloadBlob(`annur-portable-export-${new Date().toISOString().slice(0, 10)}.json`, blob)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'ব্যাকআপ ডাউনলোড করা যায়নি।')
     } finally {

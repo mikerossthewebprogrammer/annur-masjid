@@ -217,7 +217,6 @@ test('cutover sanitation mutates only a disposable copy and clears recoverable s
   const before = readFileSync(fixture.sourcePath)
   const database = openDatabase(disposablePath, { fileMustExist: true, wal: false })
   database.exec(`
-    CREATE TABLE auth_challenges (id TEXT PRIMARY KEY);
     INSERT INTO sessions
       (id,token_hash,csrf_hash,user_id,auth_epoch,created_at,last_seen_at,idle_expires_at,absolute_expires_at)
     VALUES
@@ -225,7 +224,11 @@ test('cutover sanitation mutates only a disposable copy and clears recoverable s
        'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
        1,0,'2026-07-11T00:00:00.000Z','2026-07-11T00:00:00.000Z',
        '2026-07-11T00:30:00.000Z','2026-07-11T12:00:00.000Z');
-    INSERT INTO auth_challenges VALUES ('challenge-1');
+    INSERT INTO auth_challenges
+      (id,token_hash,user_id,purpose,attempts,created_at,expires_at)
+    VALUES
+      ('challenge-1','cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',1,'login',0,
+       '2026-07-11T00:00:00.000Z','2026-07-11T00:10:00.000Z');
     INSERT INTO backup_runs
       (run_id,backup_day,owner_id,fence_token,stage,lease_expires_at,started_at,updated_at)
     VALUES ('active-run','2026-07-11','owner',99,'leased','2099-01-01T00:00:00.000Z','2026-07-11T00:00:00.000Z','2026-07-11T00:00:00.000Z');

@@ -10,6 +10,7 @@ import { ChangePassword } from './ChangePassword'
 import { OverviewAdmin } from './OverviewAdmin'
 import { FamiliesAdmin } from './FamiliesAdmin'
 import { AuditAdmin } from './AuditAdmin'
+import { StepUpDialog } from '../auth/StepUpDialog'
 
 type Tab = 'overview' | 'transactions' | 'families' | 'prayer' | 'users' | 'audit'
 
@@ -99,6 +100,7 @@ export function Dashboard() {
       </main>
 
       {showPw && <ChangePassword onClose={() => setShowPw(false)} />}
+      {user?.role === 'admin' && <StepUpDialog />}
     </div>
   )
 }

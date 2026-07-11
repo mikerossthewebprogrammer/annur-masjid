@@ -50,7 +50,9 @@ function csrfFor(tokenHash, config) {
   return createHmac('sha256', config.csrfSecret).update(`csrf:v1:${tokenHash}`).digest('base64url')
 }
 
-export function createSession(database, user, config, nowMs = Date.now()) {
+export function createSession(database, user, config, options = {}) {
+  const normalized = typeof options === 'number' ? { nowMs: options } : options
+  const nowMs = normalized.nowMs ?? Date.now()
   const token = randomBytes(32).toString('base64url')
   const tokenHash = digest(token)
   const csrfToken = csrfFor(tokenHash, config)
@@ -62,11 +64,12 @@ export function createSession(database, user, config, nowMs = Date.now()) {
   }
   database.prepare(`
     INSERT INTO sessions
-      (id,token_hash,csrf_hash,user_id,auth_epoch,created_at,last_seen_at,idle_expires_at,absolute_expires_at)
-    VALUES (?,?,?,?,?,?,?,?,?)
+      (id,token_hash,csrf_hash,user_id,auth_epoch,created_at,last_seen_at,idle_expires_at,absolute_expires_at,mfa_verified_at,step_up_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)
   `).run(
     session.id, tokenHash, digest(csrfToken), user.id, Number(user.auth_epoch || 0), createdAt, createdAt,
     session.idleExpiresAt, session.absoluteExpiresAt,
+    normalized.mfaVerifiedAt ?? null, normalized.stepUpAt ?? null,
   )
   return session
 }
@@ -112,6 +115,8 @@ export function loadSession(database, token, config, nowMs = Date.now()) {
     id: row.id,
     csrfToken,
     csrfHash: row.csrf_hash,
+    mfaVerifiedAt: row.mfa_verified_at,
+    stepUpAt: row.step_up_at,
     user: {
       id: row.user_id, username: row.username, role: row.role, active: !!row.active,
       created_at: row.user_created_at, auth_epoch: row.user_auth_epoch,

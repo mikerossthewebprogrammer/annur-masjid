@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { openDatabase, resolveDatabasePath } from './open.js'
 import { MINIMUM_SQLITE_VERSION, assertRuntimeSqliteVersion } from './validate.js'
 
-export const CURRENT_SCHEMA_VERSION = 7
+export const CURRENT_SCHEMA_VERSION = 8
 
 const now = () => new Date().toISOString()
 
@@ -221,6 +221,52 @@ export const migrations = [
         );
         CREATE INDEX IF NOT EXISTS idx_sessions_user_active ON sessions(user_id, revoked_at);
         CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(absolute_expires_at, idle_expires_at);
+      `)
+    },
+  },
+  {
+    version: 8,
+    name: 'administrator_mfa',
+    up(database) {
+      addColumn(database, 'sessions', 'mfa_verified_at TEXT')
+      addColumn(database, 'sessions', 'step_up_at TEXT')
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS mfa_factors (
+          id TEXT PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          status TEXT NOT NULL,
+          key_version TEXT NOT NULL,
+          secret_ciphertext TEXT NOT NULL,
+          secret_iv TEXT NOT NULL,
+          secret_tag TEXT NOT NULL,
+          last_accepted_counter INTEGER,
+          recovery_ack_hash TEXT,
+          recovery_acknowledged_at TEXT,
+          created_at TEXT NOT NULL,
+          verified_at TEXT,
+          disabled_at TEXT
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_mfa_one_active_factor ON mfa_factors(user_id) WHERE disabled_at IS NULL;
+        CREATE TABLE IF NOT EXISTS mfa_recovery_codes (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          factor_id TEXT NOT NULL REFERENCES mfa_factors(id) ON DELETE CASCADE,
+          code_hash TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          used_at TEXT
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_mfa_recovery_hash ON mfa_recovery_codes(user_id,code_hash);
+        CREATE TABLE IF NOT EXISTS auth_challenges (
+          id TEXT PRIMARY KEY,
+          token_hash TEXT UNIQUE NOT NULL,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          purpose TEXT NOT NULL,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          consumed_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_auth_challenge_expiry ON auth_challenges(expires_at,consumed_at);
       `)
     },
   },

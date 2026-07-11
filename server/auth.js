@@ -128,14 +128,17 @@ export function createAuthBoundary(database, options = {}) {
     next()
   }
 
-  const issueSession = (req, res, user) => {
-    const issued = database.transaction(() => {
+  const createSessionRecord = (req, user, assurance = {}) => database.transaction(() => {
       if (req.presentedSession?.id) revokeSession(database, req.presentedSession.id, 'rotated_on_login')
-      return createSession(database, user, config)
+      return createSession(database, user, config, assurance)
     })()
+
+  const attachSession = (res, issued) => {
     res.cookie(config.cookieName, issued.token, { ...cookieOptions(config), maxAge: config.absoluteTtlMs })
     return issued
   }
+
+  const issueSession = (req, res, user, assurance = {}) => attachSession(res, createSessionRecord(req, user, assurance))
 
   const clearSession = (req, res, reason = 'logout') => {
     if (req.presentedSession?.id) revokeSession(database, req.presentedSession.id, reason)
@@ -149,6 +152,8 @@ export function createAuthBoundary(database, options = {}) {
     requestBoundary,
     requireAuth,
     requireSession,
+    createSessionRecord,
+    attachSession,
     issueSession,
     clearSession,
   }

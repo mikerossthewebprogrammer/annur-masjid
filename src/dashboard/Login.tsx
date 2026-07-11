@@ -4,9 +4,11 @@ import { C, F } from '../theme'
 import { T } from '../i18n'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../api'
+import { MfaChallenge } from '../auth/MfaChallenge'
+import { MfaEnrollment } from '../auth/MfaEnrollment'
 
 export function Login() {
-  const { login } = useAuth()
+  const { login, preAuth } = useAuth()
   const nav = useNavigate()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -18,8 +20,8 @@ export function Login() {
     setError('')
     setBusy(true)
     try {
-      await login(username.trim(), password)
-      nav('/dashboard')
+      const result = await login(username.trim(), password)
+      if (result.authState === 'authenticated') nav('/dashboard')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'লগইন ব্যর্থ')
     } finally {
@@ -27,31 +29,21 @@ export function Login() {
     }
   }
 
+  if (preAuth) return (
+    <div style={pageStyle}>
+      <div style={cardStyle}>
+        {preAuth.authState === 'enrollment_required'
+          ? <MfaEnrollment onComplete={() => nav('/dashboard')} />
+          : <MfaChallenge onComplete={() => nav('/dashboard')} />}
+      </div>
+    </div>
+  )
+
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 20,
-        background: C.greenDeep,
-        backgroundImage:
-          'radial-gradient(120% 60% at 50% 0%,#0f5c4a,#0a4034),linear-gradient(45deg,rgba(201,162,39,.08) 25%,transparent 25%,transparent 75%,rgba(201,162,39,.08) 75%)',
-        backgroundSize: 'auto,24px 24px',
-      }}
-    >
+    <div style={pageStyle}>
       <form
         onSubmit={onSubmit}
-        style={{
-          width: '100%',
-          maxWidth: 380,
-          background: C.cream,
-          borderRadius: 18,
-          border: `1px solid ${C.gold}`,
-          boxShadow: '0 20px 50px rgba(0,0,0,.35)',
-          padding: 26,
-        }}
+        style={cardStyle}
       >
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <div style={{ fontFamily: F.ui, color: C.goldInk, fontSize: 20, fontWeight: 700 }}>{T.masjidNameBn}</div>
@@ -108,4 +100,16 @@ const labelSty: React.CSSProperties = {
   letterSpacing: '.3px',
   color: C.muted,
   marginBottom: 5,
+}
+
+const pageStyle: React.CSSProperties = {
+  minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
+  background: C.greenDeep,
+  backgroundImage: 'radial-gradient(120% 60% at 50% 0%,#0f5c4a,#0a4034),linear-gradient(45deg,rgba(201,162,39,.08) 25%,transparent 25%,transparent 75%,rgba(201,162,39,.08) 75%)',
+  backgroundSize: 'auto,24px 24px',
+}
+
+const cardStyle: React.CSSProperties = {
+  width: '100%', maxWidth: 420, background: C.cream, borderRadius: 18, border: `1px solid ${C.gold}`,
+  boxShadow: '0 20px 50px rgba(0,0,0,.35)', padding: 26,
 }

@@ -1,6 +1,6 @@
 import express from 'express'
 import cors from 'cors'
-import { randomUUID } from 'node:crypto'
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { KMSClient } from '@aws-sdk/client-kms'
@@ -25,6 +25,17 @@ import { finalizeLoginAttempt, isAccountLocked } from './security/lockout.js'
 import { clientRateLimitKeys, configureTrustProxy, consumeLoginRateLimit } from './security/rate-limit.js'
 import { purposeCredentials } from './security/aws-credentials.js'
 import { revokeUserSessions } from './security/sessions.js'
+import {
+  decryptTotpSecret,
+  encryptTotpSecret,
+  generateTotpSecret,
+  matchingTotpCounter,
+  mfaConfig,
+  mfaRolloutState,
+  otpauthUri,
+} from './security/mfa.js'
+import { consumeRecoveryCode, generateRecoveryCodes, storeRecoveryCodes } from './security/recovery-codes.js'
+import { requireRecentStepUp, stepUpConfig } from './security/step-up.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const DIST_DIR = join(__dirname, '..', 'dist')
@@ -32,6 +43,7 @@ const now = () => new Date().toISOString()
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
 const LOGIN_ERROR = 'ভুল ইউজারনেম বা পাসওয়ার্ড'
 const PASSWORD_POLICY_ERROR = 'পাসওয়ার্ড কমপক্ষে ১২ অক্ষর হতে হবে এবং সাধারণ পাসওয়ার্ড ব্যবহার করা যাবে না'
+const PORTABLE_RELATIONSHIPS = new Set(['parent', 'father', 'mother', 'spouse', 'child', 'son', 'daughter', 'sibling', 'brother', 'sister', 'other'])
 const asyncRoute = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next)
 const publicUser = (user) => ({
   id: user.id,
@@ -40,6 +52,40 @@ const publicUser = (user) => ({
   active: !!user.active,
   created_at: user.created_at,
 })
+
+const secretHash = (value) => createHash('sha256').update(String(value || '')).digest('hex')
+const safeHashEqual = (expected, supplied) => {
+  const a = Buffer.from(expected || '', 'hex')
+  const b = Buffer.from(secretHash(supplied), 'hex')
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+function createAuthChallenge(database, userId, purpose = 'login') {
+  const token = randomBytes(32).toString('base64url')
+  const createdAt = now()
+  database.prepare(`
+    INSERT INTO auth_challenges (id,token_hash,user_id,purpose,created_at,expires_at)
+    VALUES (?,?,?,?,?,?)
+  `).run(randomUUID(), secretHash(token), userId, purpose, createdAt, new Date(Date.now() + 10 * 60_000).toISOString())
+  return token
+}
+
+function loadAuthChallenge(database, token, purpose = 'login') {
+  const challenge = database.prepare(`
+    SELECT c.*,u.username,u.role,u.active,u.created_at AS user_created_at,u.auth_epoch
+    FROM auth_challenges c JOIN users u ON u.id=c.user_id
+    WHERE c.token_hash=? AND c.purpose=?
+  `).get(secretHash(token), purpose)
+  if (!challenge || challenge.consumed_at || !challenge.active || challenge.attempts >= 5 || Date.parse(challenge.expires_at) <= Date.now()) return null
+  return challenge
+}
+
+function challengeUser(challenge) {
+  return {
+    id: challenge.user_id, username: challenge.username, role: challenge.role, active: !!challenge.active,
+    created_at: challenge.user_created_at, auth_epoch: challenge.auth_epoch,
+  }
+}
 
 function audit(database, actorId, action, entityType, entityId, details = {}) {
   database.prepare(
@@ -325,9 +371,16 @@ export function createApp(database, options = {}) {
   if (!database) throw new Error('createApp requires an explicit database connection')
   const env = options.env ?? process.env
   const allowArgon2Writes = argon2WritesEnabled(env)
+  const mfa = mfaConfig(env)
+  const stepUp = stepUpConfig(env, mfa.mode)
+  const requireStepUp = requireRecentStepUp(stepUp)
   const app = express()
   configureTrustProxy(app, env)
   const auth = createAuthBoundary(database, { env })
+  const portableExportKey = env.PORTABLE_EXPORT_PSEUDONYM_KEY || (env.NODE_ENV === 'production' ? null : auth.config.csrfSecret)
+  const exportId = (type, value) => value == null
+    ? null
+    : createHmac('sha256', portableExportKey).update(`portable:v1:${type}:${value}`).digest('base64url').slice(0, 22)
   app.use(cors({
     credentials: true,
     origin(origin, callback) {
@@ -343,6 +396,29 @@ export function createApp(database, options = {}) {
   app.use(auth.loadAuthentication)
   app.use(auth.requestBoundary)
   const currentAuth = auth.requireAuth
+
+  const activeFactor = (userId, readyOnly = false) => database.prepare(`
+    SELECT * FROM mfa_factors
+    WHERE user_id=? AND disabled_at IS NULL ${readyOnly ? "AND status='verified' AND recovery_acknowledged_at IS NOT NULL" : ''}
+    ORDER BY created_at DESC LIMIT 1
+  `).get(userId)
+
+  const verifyFactorProof = (userId, body, acceptedAt = now()) => {
+    const factor = activeFactor(userId, true)
+    if (!factor) return { ok: false }
+    if (body?.recoveryCode) {
+      const consumed = consumeRecoveryCode(database, userId, factor.id, body.recoveryCode, acceptedAt)
+      return { ok: consumed, factor, recovery: consumed }
+    }
+    const secret = decryptTotpSecret(factor, mfa)
+    const counter = matchingTotpCounter(secret, body?.code)
+    if (counter == null || counter <= Number(factor.last_accepted_counter ?? -1)) return { ok: false, factor }
+    const changed = database.prepare(`
+      UPDATE mfa_factors SET last_accepted_counter=?
+      WHERE id=? AND (last_accepted_counter IS NULL OR last_accepted_counter<?)
+    `).run(counter, factor.id, counter).changes
+    return { ok: changed === 1, factor, counter }
+  }
 
   // ---------- Auth ----------
   app.post('/api/auth/login', asyncRoute(async (req, res) => {
@@ -366,12 +442,169 @@ export function createApp(database, options = {}) {
       replacementHash,
     }, options.accountLockout)
     if (!result.authenticated) return res.status(401).json({ error: LOGIN_ERROR })
+    if (result.user.role === 'admin' && mfa.mode !== 'off') {
+      const factor = activeFactor(result.user.id, true)
+      const challengeToken = createAuthChallenge(database, result.user.id)
+      return res.json({
+        authState: factor ? 'mfa_required' : 'enrollment_required',
+        challengeToken,
+        user: publicUser(result.user),
+      })
+    }
     const session = auth.issueSession(req, res, result.user)
     res.json({
+      authState: 'authenticated',
       user: publicUser(result.user),
       csrfToken: session.csrfToken,
     })
   }))
+
+  app.post('/api/auth/mfa/enroll', (req, res) => {
+    if (!mfa.available) return res.status(503).json({ error: 'MFA encryption is not configured', code: 'MFA_UNAVAILABLE' })
+    const challenge = loadAuthChallenge(database, req.body?.challengeToken)
+    if (!challenge || challenge.role !== 'admin') return res.status(401).json({ error: 'MFA enrollment expired', code: 'MFA_CHALLENGE_INVALID' })
+    if (activeFactor(challenge.user_id, true)) return res.status(409).json({ error: 'MFA is already enrolled' })
+    const factorId = randomUUID()
+    const secret = generateTotpSecret()
+    const encrypted = encryptTotpSecret(secret, challenge.user_id, factorId, mfa)
+    database.transaction(() => {
+      database.prepare("DELETE FROM mfa_factors WHERE user_id=? AND status='pending' AND disabled_at IS NULL").run(challenge.user_id)
+      database.prepare(`
+        INSERT INTO mfa_factors (id,user_id,status,key_version,secret_ciphertext,secret_iv,secret_tag,created_at)
+        VALUES (?,?,?,?,?,?,?,?)
+      `).run(factorId, challenge.user_id, 'pending', encrypted.keyVersion, encrypted.ciphertext, encrypted.iv, encrypted.tag, now())
+    })()
+    res.json({ factorId, secret, otpauthUri: otpauthUri(secret, challenge.username, mfa) })
+  })
+
+  app.post('/api/auth/mfa/enroll/verify', (req, res) => {
+    const challenge = loadAuthChallenge(database, req.body?.challengeToken)
+    const factor = challenge && database.prepare("SELECT * FROM mfa_factors WHERE id=? AND user_id=? AND status='pending' AND disabled_at IS NULL")
+      .get(req.body?.factorId, challenge.user_id)
+    if (!challenge || !factor) return res.status(401).json({ error: 'MFA enrollment expired', code: 'MFA_CHALLENGE_INVALID' })
+    const secret = decryptTotpSecret(factor, mfa)
+    const counter = matchingTotpCounter(secret, req.body?.code)
+    if (counter == null) {
+      database.prepare('UPDATE auth_challenges SET attempts=attempts+1 WHERE id=?').run(challenge.id)
+      return res.status(400).json({ error: 'ভুল যাচাইকরণ কোড', code: 'MFA_CODE_INVALID' })
+    }
+    const recoveryCodes = generateRecoveryCodes()
+    const acknowledgementToken = randomBytes(32).toString('base64url')
+    database.transaction(() => {
+      database.prepare(`
+        UPDATE mfa_factors SET status='verified',verified_at=?,last_accepted_counter=?,recovery_ack_hash=? WHERE id=?
+      `).run(now(), counter, secretHash(acknowledgementToken), factor.id)
+      storeRecoveryCodes(database, challenge.user_id, factor.id, recoveryCodes)
+      audit(database, challenge.user_id, 'mfa.enroll_verified', 'user', challenge.user_id)
+    })()
+    res.json({ recoveryCodes, acknowledgementToken })
+  })
+
+  app.post('/api/auth/mfa/enroll/acknowledge', (req, res) => {
+    const challenge = loadAuthChallenge(database, req.body?.challengeToken)
+    const factor = challenge && database.prepare(`
+      SELECT * FROM mfa_factors WHERE id=? AND user_id=? AND status='verified' AND disabled_at IS NULL
+    `).get(req.body?.factorId, challenge.user_id)
+    if (!challenge || !factor || factor.recovery_acknowledged_at || !safeHashEqual(factor.recovery_ack_hash, req.body?.acknowledgementToken)) {
+      return res.status(400).json({ error: 'Recovery code acknowledgement is invalid', code: 'MFA_ACK_INVALID' })
+    }
+    const acceptedAt = now()
+    const user = challengeUser(challenge)
+    const session = database.transaction(() => {
+      database.prepare('UPDATE mfa_factors SET recovery_acknowledged_at=?,recovery_ack_hash=NULL WHERE id=?').run(acceptedAt, factor.id)
+      database.prepare('UPDATE auth_challenges SET consumed_at=? WHERE id=?').run(acceptedAt, challenge.id)
+      audit(database, challenge.user_id, 'mfa.enroll_completed', 'user', challenge.user_id)
+      return auth.createSessionRecord(req, user, { mfaVerifiedAt: acceptedAt, stepUpAt: acceptedAt })
+    })()
+    auth.attachSession(res, session)
+    res.json({ authState: 'authenticated', user: publicUser(user), csrfToken: session.csrfToken })
+  })
+
+  app.post('/api/auth/mfa/challenge', (req, res) => {
+    const challenge = loadAuthChallenge(database, req.body?.challengeToken)
+    if (!challenge) return res.status(401).json({ error: 'MFA challenge expired', code: 'MFA_CHALLENGE_INVALID' })
+    const acceptedAt = now()
+    const user = challengeUser(challenge)
+    const transition = database.transaction(() => {
+      const proof = verifyFactorProof(challenge.user_id, req.body, acceptedAt)
+      if (!proof.ok) return { proof }
+      database.prepare('UPDATE auth_challenges SET consumed_at=? WHERE id=?').run(acceptedAt, challenge.id)
+      audit(database, challenge.user_id, proof.recovery ? 'mfa.recovery_used' : 'mfa.challenge_completed', 'user', challenge.user_id)
+      const session = auth.createSessionRecord(req, user, { mfaVerifiedAt: acceptedAt, stepUpAt: acceptedAt })
+      return { proof, session }
+    })()
+    if (!transition.proof.ok) {
+      database.prepare('UPDATE auth_challenges SET attempts=attempts+1 WHERE id=?').run(challenge.id)
+      return res.status(400).json({ error: 'ভুল যাচাইকরণ কোড', code: 'MFA_CODE_INVALID' })
+    }
+    auth.attachSession(res, transition.session)
+    res.json({ authState: 'authenticated', user: publicUser(user), csrfToken: transition.session.csrfToken })
+  })
+
+  app.get('/api/auth/mfa/status', currentAuth, (req, res) => {
+    const factor = activeFactor(req.user.sub, true)
+    const remainingCodes = factor ? database.prepare('SELECT COUNT(*) AS count FROM mfa_recovery_codes WHERE factor_id=? AND used_at IS NULL').get(factor.id).count : 0
+    res.json({ enrolled: !!factor, recoveryCodesRemaining: remainingCodes, rollout: mfaRolloutState(database, mfa.mode) })
+  })
+
+  app.post('/api/auth/step-up', currentAuth, auth.requireSession, asyncRoute(async (req, res) => {
+    const rateLimit = consumeLoginRateLimit(
+      database,
+      clientRateLimitKeys(req.ip).map((key) => `step-up:user:${req.user.sub}:${key}`),
+      { limit: 10, ...(options.mfaRateLimit || {}) },
+    )
+    if (!rateLimit.allowed) return res.status(429).json({ error: 'পরিচয় যাচাই করা যায়নি' })
+    const user = database.prepare('SELECT * FROM users WHERE id=?').get(req.user.sub)
+    if (!user || !await verifyPassword(req.body?.password || '', user.password_hash)) return res.status(400).json({ error: 'বর্তমান পাসওয়ার্ড ভুল' })
+    const acceptedAt = now()
+    const transition = database.transaction(() => {
+      const proof = verifyFactorProof(user.id, req.body, acceptedAt)
+      if (!proof.ok) return { proof }
+      audit(database, user.id, proof.recovery ? 'mfa.recovery_step_up' : 'auth.step_up', 'user', user.id)
+      return { proof, session: auth.createSessionRecord(req, user, { mfaVerifiedAt: acceptedAt, stepUpAt: acceptedAt }) }
+    })()
+    if (!transition.proof.ok) return res.status(400).json({ error: 'ভুল যাচাইকরণ কোড', code: 'MFA_CODE_INVALID' })
+    auth.attachSession(res, transition.session)
+    res.json({ ok: true, csrfToken: transition.session.csrfToken })
+  }))
+
+  app.post('/api/auth/mfa/disable', currentAuth, auth.requireSession, requireStepUp, asyncRoute(async (req, res) => {
+    const user = database.prepare('SELECT * FROM users WHERE id=?').get(req.user.sub)
+    if (!user || !await verifyPassword(req.body?.password || '', user.password_hash)) return res.status(400).json({ error: 'বর্তমান পাসওয়ার্ড ভুল' })
+    const rollout = mfaRolloutState(database, mfa.mode)
+    if (user.role === 'admin' && rollout.effectiveMode === 'required' && rollout.readyAdmins <= rollout.minimumReadyAdmins) {
+      return res.status(409).json({ error: 'Required MFA needs at least two recovery-ready administrators', code: 'MFA_ANTI_LOCKOUT' })
+    }
+    const acceptedAt = now()
+    const disabled = database.transaction(() => {
+      const proof = verifyFactorProof(user.id, req.body, acceptedAt)
+      if (!proof.ok) return false
+      database.prepare("UPDATE mfa_factors SET status='disabled',disabled_at=? WHERE user_id=? AND disabled_at IS NULL").run(acceptedAt, user.id)
+      revokeUserSessions(database, user.id, 'mfa_disabled')
+      audit(database, user.id, 'mfa.disabled', 'user', user.id)
+      return true
+    })()
+    if (!disabled) return res.status(400).json({ error: 'ভুল যাচাইকরণ কোড', code: 'MFA_CODE_INVALID' })
+    auth.clearSession(req, res, 'mfa_disabled')
+    res.json({ ok: true })
+  }))
+
+  app.post('/api/admin/users/:id/mfa/reset', currentAuth, auth.requireSession, requireAdmin, requireStepUp, (req, res) => {
+    const target = database.prepare('SELECT * FROM users WHERE id=?').get(Number(req.params.id))
+    if (!target) return res.status(404).json({ error: 'ব্যবহারকারী পাওয়া যায়নি' })
+    const factor = activeFactor(target.id, true)
+    if (!factor) return res.status(404).json({ error: 'MFA enrollment not found' })
+    const rollout = mfaRolloutState(database, mfa.mode)
+    if (target.role === 'admin' && rollout.effectiveMode === 'required' && rollout.readyAdmins <= rollout.minimumReadyAdmins) {
+      return res.status(409).json({ error: 'Required MFA needs at least two recovery-ready administrators', code: 'MFA_ANTI_LOCKOUT' })
+    }
+    database.transaction(() => {
+      database.prepare("UPDATE mfa_factors SET status='disabled',disabled_at=? WHERE id=?").run(now(), factor.id)
+      revokeUserSessions(database, target.id, 'mfa_admin_reset')
+      audit(database, req.user.sub, 'mfa.admin_reset', 'user', target.id)
+    })()
+    res.json({ ok: true })
+  })
 
   app.get('/api/auth/session', currentAuth, auth.requireSession, (req, res) => {
     res.json({ user: publicUser(req.user), csrfToken: req.session.csrfToken })
@@ -386,7 +619,7 @@ export function createApp(database, options = {}) {
     res.json({ ok: true })
   })
 
-  app.post('/api/auth/password', currentAuth, asyncRoute(async (req, res) => {
+  app.post('/api/auth/password', currentAuth, requireStepUp, asyncRoute(async (req, res) => {
     const { currentPassword, newPassword } = req.body || {}
     if (!validatePassword(newPassword).ok) return res.status(400).json({ error: PASSWORD_POLICY_ERROR })
     const user = database.prepare('SELECT * FROM users WHERE id = ?').get(req.user.sub)
@@ -406,7 +639,7 @@ export function createApp(database, options = {}) {
     res.json({ users: database.prepare('SELECT * FROM users ORDER BY created_at').all().map(publicUser) })
   })
 
-  app.post('/api/users', currentAuth, requireAdmin, asyncRoute(async (req, res) => {
+  app.post('/api/users', currentAuth, requireAdmin, requireStepUp, asyncRoute(async (req, res) => {
     const { username, password, role } = req.body || {}
     if (!username || !password) return res.status(400).json({ error: 'ইউজারনেম ও পাসওয়ার্ড দিন' })
     if (!validatePassword(password).ok) return res.status(400).json({ error: PASSWORD_POLICY_ERROR })
@@ -417,7 +650,7 @@ export function createApp(database, options = {}) {
     res.status(201).json({ user: publicUser(database.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid)) })
   }))
 
-  app.patch('/api/users/:id', currentAuth, requireAdmin, asyncRoute(async (req, res) => {
+  app.patch('/api/users/:id', currentAuth, requireAdmin, requireStepUp, asyncRoute(async (req, res) => {
     const id = Number(req.params.id)
     const user = database.prepare('SELECT * FROM users WHERE id = ?').get(id)
     if (!user) return res.status(404).json({ error: 'ব্যবহারকারী পাওয়া যায়নি' })
@@ -427,6 +660,10 @@ export function createApp(database, options = {}) {
     if ((role === 'editor' || active === false) && user.role === 'admin') {
       const admins = database.prepare("SELECT COUNT(*) AS n FROM users WHERE role='admin' AND active=1").get().n
       if (admins <= 1) return res.status(400).json({ error: 'শেষ সক্রিয় অ্যাডমিনকে পরিবর্তন করা যাবে না' })
+      const rollout = mfaRolloutState(database, mfa.mode)
+      if (activeFactor(user.id, true) && rollout.effectiveMode === 'required' && rollout.readyAdmins <= rollout.minimumReadyAdmins) {
+        return res.status(409).json({ error: 'Required MFA needs at least two recovery-ready administrators', code: 'MFA_ANTI_LOCKOUT' })
+      }
     }
     const securityChanged = role === 'admin' || role === 'editor' || typeof active === 'boolean' || !!passwordHash
     database.transaction(() => {
@@ -883,12 +1120,61 @@ export function createApp(database, options = {}) {
     res.json(value)
   })
 
-  app.get('/api/admin/backup', currentAuth, requireAdmin, (_req, res) => {
-    const tables = ['users', 'transactions', 'settings', 'families', 'family_members', 'contribution_payments', 'payment_allocations', 'reminders', 'audit_logs', 'schema_migrations']
-    const data = Object.fromEntries(tables.map((table) => [table, database.prepare(`SELECT * FROM ${table}`).all()]))
-    res.setHeader('Content-Disposition', `attachment; filename="masjid-backup-${new Date().toISOString().slice(0, 10)}.json"`)
-    res.json({ exportedAt: now(), schemaVersion: data.schema_migrations.at(-1)?.version || 0, data })
+  app.get('/api/admin/backup', currentAuth, requireAdmin, requireStepUp, (_req, res) => {
+    if (!portableExportKey || portableExportKey.length < 32) {
+      return res.status(503).json({ error: 'Portable export pseudonymization is not configured', code: 'PORTABLE_EXPORT_UNAVAILABLE' })
+    }
+    const settings = database.prepare("SELECT key,value FROM settings WHERE key='finance_settings'").all()
+      .map((row) => ({ key: row.key, value: JSON.parse(row.value) }))
+    const data = {
+      transactions: database.prepare(`SELECT id,date,type,category,amount,visibility,source_type,family_id,payment_id,created_at,updated_at,voided_at FROM transactions`).all()
+        .map((row) => ({
+          id: exportId('transaction', row.id), date: row.date, type: row.type, category: row.category,
+          amount: row.amount, visibility: row.visibility, sourceType: row.source_type,
+          familyId: exportId('family', row.family_id), paymentId: exportId('payment', row.payment_id),
+          createdAt: row.created_at, updatedAt: row.updated_at, voidedAt: row.voided_at,
+        })),
+      settings,
+      families: database.prepare(`SELECT id,active,contribution_frequency,contribution_amount,due_day,start_date,created_at,updated_at FROM families`).all()
+        .map((row) => ({
+          id: exportId('family', row.id), active: !!row.active, frequency: row.contribution_frequency,
+          amount: row.contribution_amount, dueDay: row.due_day, startDate: row.start_date,
+          createdAt: row.created_at, updatedAt: row.updated_at,
+        })),
+      familyMembers: database.prepare(`SELECT id,family_id,relationship,active,created_at,updated_at FROM family_members`).all()
+        .map((row) => {
+          const relationship = String(row.relationship || '').trim().toLowerCase()
+          return { id: exportId('member', row.id), familyId: exportId('family', row.family_id), relationship: PORTABLE_RELATIONSHIPS.has(relationship) ? relationship : 'other', active: !!row.active, createdAt: row.created_at, updatedAt: row.updated_at }
+        }),
+      contributionPayments: database.prepare(`SELECT id,family_id,payment_date,amount,method,ledger_transaction_id,created_at,voided_at FROM contribution_payments`).all()
+        .map((row) => ({ id: exportId('payment', row.id), familyId: exportId('family', row.family_id), date: row.payment_date, amount: row.amount, method: row.method, ledgerTransactionId: exportId('transaction', row.ledger_transaction_id), createdAt: row.created_at, voidedAt: row.voided_at })),
+      paymentAllocations: database.prepare(`SELECT id,payment_id,period_key,amount FROM payment_allocations`).all()
+        .map((row) => ({ id: exportId('allocation', row.id), paymentId: exportId('payment', row.payment_id), periodKey: row.period_key, amount: row.amount })),
+      reminders: database.prepare(`SELECT id,family_id,channel,period_key,reminded_at,created_at FROM reminders`).all()
+        .map((row) => ({ id: exportId('reminder', row.id), familyId: exportId('family', row.family_id), channel: row.channel, periodKey: row.period_key, remindedAt: row.reminded_at, createdAt: row.created_at })),
+    }
+    audit(database, _req.user.sub, 'portable_export.created', 'export', 'portable-v1', {
+      tables: Object.keys(data), redacted: true,
+    })
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Content-Disposition', `attachment; filename="masjid-portable-export-${new Date().toISOString().slice(0, 10)}.json"`)
+    res.json({ format: 'annur-portable-export/v1', exportedAt: now(), redacted: true, data })
   })
+
+  app.get('/api/admin/backup/status', currentAuth, requireAdmin, requireStepUp, (_req, res) => {
+    const latest = database.prepare(`
+      SELECT run_id,backup_day,stage,started_at,updated_at,committed_at,error_code
+      FROM backup_runs ORDER BY started_at DESC LIMIT 1
+    `).get() ?? null
+    res.json({ latest })
+  })
+
+  app.post('/api/admin/backup/trigger', currentAuth, requireAdmin, requireStepUp, asyncRoute(async (req, res) => {
+    if (typeof options.backupTrigger !== 'function') return res.status(503).json({ error: 'Backup trigger is not configured', code: 'BACKUP_TRIGGER_UNAVAILABLE' })
+    const result = await options.backupTrigger({ actorId: req.user.sub })
+    audit(database, req.user.sub, 'backup.triggered', 'backup', result?.runId || 'manual')
+    res.status(202).json({ accepted: true, runId: result?.runId ?? null })
+  }))
 
   app.get('/api/prayer-times', (_req, res) => {
     const row = database.prepare("SELECT value FROM settings WHERE key='prayer_times'").get()

@@ -25,8 +25,14 @@
 
 * { box-sizing: border-box; }
 
+html {
+  min-height: 100%;
+  background: var(--green-deep);
+}
+
 body {
   margin: 0;
+  min-height: 100%;
   font-family: 'SolaimanLipi', 'Hind Siliguri', system-ui, sans-serif;
   color: #26271f;
   background: #f6f0e2;
@@ -217,11 +223,25 @@ button { font-family: inherit; }
   max-width: 468px;
   margin: 0 auto;
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--cream);
   box-shadow: 0 0 60px rgba(0, 0, 0, 0.25);
   display: flex;
   flex-direction: column;
   position: relative;
+}
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  padding-top: env(safe-area-inset-top);
+  box-shadow: 0 5px 14px rgba(10, 64, 52, 0.18);
+}
+
+.shell > main {
+  position: relative;
+  z-index: 0;
 }
 
 .header-inner {
@@ -248,6 +268,49 @@ button { font-family: inherit; }
 .hero { padding: 26px 18px 22px; }
 .hero-name { font-size: 22px; }
 .section-title { font-size: 19px; }
+
+@media (max-width: 699px) {
+  .header-title-ar { display: none; }
+  .header-title-bn { font-size: 16px !important; }
+}
+
+@media (min-width: 700px) {
+  .shell {
+    max-width: none;
+    width: 100%;
+    box-shadow: none;
+  }
+}
+
+@media (min-width: 700px) and (max-width: 859px) {
+  .header-inner {
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 12px 28px;
+  }
+
+  .hero { padding: 40px 32px 34px; }
+  .hero-name { font-size: 32px; }
+
+  .home-grid {
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 20px 28px 42px;
+  }
+
+  .screen-pad,
+  .donate-pad {
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 28px 28px 44px;
+  }
+
+  .committee-shell { padding: 30px 28px 24px; }
+  .activities-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}
 
 /* Committee hierarchy */
 .committee-section {
@@ -503,11 +566,6 @@ button { font-family: inherit; }
 
 /* ---------- Wide (desktop / tablet landscape) ---------- */
 @media (min-width: 860px) {
-  .shell {
-    max-width: none;
-    width: 100%;
-    box-shadow: none;
-  }
   .header-inner {
     gap: 16px;
     padding: 12px 40px;

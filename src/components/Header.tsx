@@ -19,10 +19,8 @@ export function Header({
 }) {
   return (
     <header
+      className="site-header"
       style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 40,
         color: C.cream,
         borderBottom: `2px solid ${C.gold}`,
         background: C.greenDeep,
@@ -42,10 +40,14 @@ export function Header({
           }}
         />
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.1 }}>
-          <div style={{ fontFamily: F.arabicHead, fontSize: 15, color: C.goldSoft, direction: 'rtl' }}>
+          <div
+            className="header-title-ar"
+            style={{ fontFamily: F.arabicHead, fontSize: 15, color: C.goldSoft, direction: 'rtl' }}
+          >
             {T.masjidNameAr}
           </div>
           <div
+            className="header-title-bn"
             style={{
               fontFamily: F.ui,
               fontSize: 15,

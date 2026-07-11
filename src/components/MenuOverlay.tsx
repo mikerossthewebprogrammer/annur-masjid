@@ -14,7 +14,7 @@ export function MenuOverlay({ onClose, go }: { onClose: () => void; go: (s: Scre
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 60,
+        zIndex: 200,
         background: 'rgba(10,64,52,.55)',
         backdropFilter: 'blur(2px)',
         display: 'flex',

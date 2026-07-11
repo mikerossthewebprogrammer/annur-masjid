@@ -1,0 +1,595 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Independent encrypted recovery infrastructure for Annur Masjid accounting.
+  This stack creates no access keys and no alert subscriptions.
+
+Parameters:
+  ProjectSlug:
+    Type: String
+    Default: annur-masjid
+    AllowedPattern: "[a-z0-9-]+"
+  SnapshotGovernanceRetentionDays:
+    Type: Number
+    Default: 30
+    MinValue: 1
+    MaxValue: 3650
+  SnapshotMonthlyRetentionDays:
+    Type: Number
+    Default: 365
+    MinValue: 30
+    MaxValue: 3650
+  SnapshotAnnualRetentionDays:
+    Type: Number
+    Default: 1095
+    MinValue: 365
+    MaxValue: 3650
+  LitestreamGovernanceRetentionDays:
+    Type: Number
+    Default: 7
+    MinValue: 1
+    MaxValue: 365
+  LitestreamLifecycleDays:
+    Type: Number
+    Default: 30
+    MinValue: 8
+    MaxValue: 3650
+  RecoveryPrincipalArn:
+    Type: String
+    Description: ARN of the separately administered principal allowed to assume the recovery role.
+    AllowedPattern: "arn:aws[a-zA-Z-]*:iam::[0-9]{12}:(role|user)/.+"
+  RecoveryExternalId:
+    Type: String
+    NoEcho: true
+    MinLength: 24
+    Description: External ID required when assuming the recovery role.
+  VerifierPrincipalArn:
+    Type: String
+    Description: ARN of the external monitoring principal allowed to inspect backup metadata.
+    AllowedPattern: "arn:aws[a-zA-Z-]*:iam::[0-9]{12}:(role|user)/.+"
+  VerifierExternalId:
+    Type: String
+    NoEcho: true
+    MinLength: 24
+    Description: External ID required when assuming the verifier role.
+  EnableDeadManAlarm:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Enable only after U3 publishes the heartbeat metric and an SNS subscription exists.
+  DeadManThresholdSeconds:
+    Type: Number
+    Default: 93600
+    MinValue: 3600
+    Description: Maximum acceptable age of the most recent successful daily snapshot.
+
+Conditions:
+  CreateDeadManAlarm: !Equals [!Ref EnableDeadManAlarm, "true"]
+
+Resources:
+  SnapshotKmsKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: !Sub "${ProjectSlug} immutable snapshot encryption key"
+      EnableKeyRotation: true
+      PendingWindowInDays: 30
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EnableAccountAdministrationThroughIAM
+            Effect: Allow
+            Principal:
+              AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"
+            Action: "kms:*"
+            Resource: "*"
+
+  SnapshotKmsAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: !Sub "alias/${ProjectSlug}-snapshots-${AWS::Region}"
+      TargetKeyId: !Ref SnapshotKmsKey
+
+  LitestreamKmsKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: !Sub "${ProjectSlug} Litestream replica encryption key"
+      EnableKeyRotation: true
+      PendingWindowInDays: 30
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EnableAccountAdministrationThroughIAM
+            Effect: Allow
+            Principal:
+              AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"
+            Action: "kms:*"
+            Resource: "*"
+
+  LitestreamKmsAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: !Sub "alias/${ProjectSlug}-litestream-${AWS::Region}"
+      TargetKeyId: !Ref LitestreamKmsKey
+
+  SnapshotBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - BucketKeyEnabled: true
+            ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt SnapshotKmsKey.Arn
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteMultipartUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+          - Id: ExpireDailySnapshotsAfterRetention
+            Status: Enabled
+            Prefix: snapshots/daily/
+            ExpirationInDays: !Ref SnapshotGovernanceRetentionDays
+            NoncurrentVersionExpiration:
+              NoncurrentDays: !Ref SnapshotGovernanceRetentionDays
+          - Id: ExpireMonthlySnapshotsAfterRetention
+            Status: Enabled
+            Prefix: snapshots/monthly/
+            ExpirationInDays: !Ref SnapshotMonthlyRetentionDays
+            NoncurrentVersionExpiration:
+              NoncurrentDays: !Ref SnapshotMonthlyRetentionDays
+          - Id: ExpireAnnualSnapshotsAfterRetention
+            Status: Enabled
+            Prefix: snapshots/annual/
+            ExpirationInDays: !Ref SnapshotAnnualRetentionDays
+            NoncurrentVersionExpiration:
+              NoncurrentDays: !Ref SnapshotAnnualRetentionDays
+      ObjectLockEnabled: true
+      ObjectLockConfiguration:
+        ObjectLockEnabled: Enabled
+        Rule:
+          DefaultRetention:
+            Mode: GOVERNANCE
+            Days: !Ref SnapshotGovernanceRetentionDays
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+
+  LitestreamBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - BucketKeyEnabled: true
+            ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt LitestreamKmsKey.Arn
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireReplicaHistoryAfterRetention
+            Status: Enabled
+            ExpirationInDays: !Ref LitestreamLifecycleDays
+            NoncurrentVersionExpiration:
+              NoncurrentDays: !Ref LitestreamLifecycleDays
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+      ObjectLockEnabled: true
+      ObjectLockConfiguration:
+        ObjectLockEnabled: Enabled
+        Rule:
+          DefaultRetention:
+            Mode: GOVERNANCE
+            Days: !Ref LitestreamGovernanceRetentionDays
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+
+  SnapshotBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SnapshotBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt SnapshotBucket.Arn
+              - !Sub "${SnapshotBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+          - Sid: DenyRuntimeDestructiveActions
+            Effect: Deny
+            Principal:
+              AWS: !GetAtt SnapshotWriterUser.Arn
+            Action:
+              - s3:DeleteObject
+              - s3:DeleteObjectVersion
+              - s3:BypassGovernanceRetention
+              - s3:PutObjectLegalHold
+            Resource: !Sub "${SnapshotBucket.Arn}/*"
+
+  LitestreamBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref LitestreamBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt LitestreamBucket.Arn
+              - !Sub "${LitestreamBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+          - Sid: DenyRuntimeDestructiveActions
+            Effect: Deny
+            Principal:
+              AWS: !GetAtt LitestreamUser.Arn
+            Action:
+              - s3:DeleteObject
+              - s3:DeleteObjectVersion
+              - s3:BypassGovernanceRetention
+              - s3:PutObjectRetention
+              - s3:PutObjectLegalHold
+            Resource: !Sub "${LitestreamBucket.Arn}/*"
+
+  SnapshotWriterUser:
+    Type: AWS::IAM::User
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Path: /annur-masjid/runtime/
+      Policies:
+        - PolicyName: SnapshotWriteEncryptOnly
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: WriteSnapshotArtifacts
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:PutObjectRetention
+                  - s3:AbortMultipartUpload
+                  - s3:ListMultipartUploadParts
+                Resource: !Sub "${SnapshotBucket.Arn}/snapshots/*"
+              - Sid: GenerateSnapshotDataKeys
+                Effect: Allow
+                Action:
+                  - kms:DescribeKey
+                  - kms:Encrypt
+                  - kms:GenerateDataKey
+                Resource: !GetAtt SnapshotKmsKey.Arn
+              - Sid: ExplicitlyDenyRecoveryAndAdministration
+                Effect: Deny
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  - s3:DeleteObject
+                  - s3:DeleteObjectVersion
+                  - s3:BypassGovernanceRetention
+                  - s3:PutObjectLegalHold
+                  - s3:PutBucketPolicy
+                  - s3:PutBucketVersioning
+                  - s3:PutBucketObjectLockConfiguration
+                  - kms:Decrypt
+                  - kms:ReEncryptFrom
+                  - kms:DisableKey
+                  - kms:PutKeyPolicy
+                  - kms:ScheduleKeyDeletion
+                Resource: "*"
+
+  LitestreamUser:
+    Type: AWS::IAM::User
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Path: /annur-masjid/runtime/
+      Policies:
+        - PolicyName: LitestreamReplicaOnly
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: DiscoverReplica
+                Effect: Allow
+                Action:
+                  - s3:GetBucketLocation
+                  - s3:ListBucket
+                  - s3:ListBucketMultipartUploads
+                Resource: !GetAtt LitestreamBucket.Arn
+              - Sid: ReadWriteReplicaObjects
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  - s3:PutObject
+                  - s3:AbortMultipartUpload
+                  - s3:ListMultipartUploadParts
+                Resource: !Sub "${LitestreamBucket.Arn}/litestream/*"
+              - Sid: UseLitestreamEncryption
+                Effect: Allow
+                Action:
+                  - kms:Decrypt
+                  - kms:DescribeKey
+                  - kms:Encrypt
+                  - kms:GenerateDataKey
+                Resource: !GetAtt LitestreamKmsKey.Arn
+              - Sid: ExplicitlyDenyDeletionAndAdministration
+                Effect: Deny
+                Action:
+                  - s3:DeleteObject
+                  - s3:DeleteObjectVersion
+                  - s3:BypassGovernanceRetention
+                  - s3:PutObjectRetention
+                  - s3:PutObjectLegalHold
+                  - s3:PutBucketPolicy
+                  - s3:PutBucketVersioning
+                  - s3:PutBucketObjectLockConfiguration
+                  - kms:DisableKey
+                  - kms:PutKeyPolicy
+                  - kms:ScheduleKeyDeletion
+                Resource: "*"
+
+  ExternalVerifierRole:
+    Type: AWS::IAM::Role
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Path: /annur-masjid/recovery/
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Ref VerifierPrincipalArn
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Ref VerifierExternalId
+      Policies:
+        - PolicyName: InspectSnapshotMetadataOnly
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetBucketLocation
+                  - s3:ListBucket
+                Resource: !GetAtt SnapshotBucket.Arn
+              - Effect: Allow
+                Action:
+                  - s3:GetObjectAttributes
+                  - s3:GetObjectLegalHold
+                  - s3:GetObjectRetention
+                  - s3:GetObjectTagging
+                Resource: !Sub "${SnapshotBucket.Arn}/snapshots/*"
+              - Effect: Deny
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  - s3:PutObject
+                  - s3:DeleteObject
+                  - s3:DeleteObjectVersion
+                  - s3:BypassGovernanceRetention
+                  - kms:Decrypt
+                Resource: "*"
+
+  RecoveryRole:
+    Type: AWS::IAM::Role
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Path: /annur-masjid/recovery/
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Ref RecoveryPrincipalArn
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Ref RecoveryExternalId
+      Policies:
+        - PolicyName: ReadAndDecryptRecoveryArtifacts
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetBucketLocation
+                  - s3:ListBucket
+                Resource:
+                  - !GetAtt SnapshotBucket.Arn
+                  - !GetAtt LitestreamBucket.Arn
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  - s3:GetObjectAttributes
+                  - s3:GetObjectLegalHold
+                  - s3:GetObjectRetention
+                  - s3:GetObjectTagging
+                Resource:
+                  - !Sub "${SnapshotBucket.Arn}/snapshots/*"
+                  - !Sub "${LitestreamBucket.Arn}/litestream/*"
+              - Effect: Allow
+                Action:
+                  - kms:Decrypt
+                  - kms:DescribeKey
+                Resource:
+                  - !GetAtt SnapshotKmsKey.Arn
+                  - !GetAtt LitestreamKmsKey.Arn
+              - Effect: Deny
+                Action:
+                  - s3:PutObject
+                  - s3:DeleteObject
+                  - s3:DeleteObjectVersion
+                  - s3:BypassGovernanceRetention
+                  - s3:PutObjectRetention
+                  - s3:PutObjectLegalHold
+                  - kms:Encrypt
+                  - kms:GenerateDataKey
+                  - kms:DisableKey
+                  - kms:PutKeyPolicy
+                  - kms:ScheduleKeyDeletion
+                Resource: "*"
+
+  CloudTrailLogBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+
+  CloudTrailLogBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref CloudTrailLogBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AWSCloudTrailAclCheck
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: s3:GetBucketAcl
+            Resource: !GetAtt CloudTrailLogBucket.Arn
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+          - Sid: AWSCloudTrailWrite
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: s3:PutObject
+            Resource: !Sub "${CloudTrailLogBucket.Arn}/AWSLogs/${AWS::AccountId}/*"
+            Condition:
+              StringEquals:
+                s3:x-amz-acl: bucket-owner-full-control
+                aws:SourceAccount: !Ref AWS::AccountId
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt CloudTrailLogBucket.Arn
+              - !Sub "${CloudTrailLogBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  RecoveryDataTrail:
+    Type: AWS::CloudTrail::Trail
+    DependsOn: CloudTrailLogBucketPolicy
+    Properties:
+      EnableLogFileValidation: true
+      EventSelectors:
+        - IncludeManagementEvents: true
+          ReadWriteType: All
+          DataResources:
+            - Type: AWS::S3::Object
+              Values:
+                - !Sub "${SnapshotBucket.Arn}/"
+                - !Sub "${LitestreamBucket.Arn}/"
+      IncludeGlobalServiceEvents: true
+      IsLogging: true
+      IsMultiRegionTrail: true
+      S3BucketName: !Ref CloudTrailLogBucket
+      TrailName: !Sub "${ProjectSlug}-recovery-events-${AWS::Region}"
+
+  BackupSecurityEventsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: Annur Masjid backup and security events
+      KmsMasterKeyId: alias/aws/sns
+      TopicName: !Sub "${ProjectSlug}-backup-security-events"
+
+  DailySnapshotDeadManAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: CreateDeadManAlarm
+    Properties:
+      AlarmName: !Sub "${ProjectSlug}-daily-snapshot-stale"
+      AlarmDescription: No recent successful encrypted daily snapshot heartbeat.
+      Namespace: AnnurMasjid/Backups
+      MetricName: DailySnapshotAgeSeconds
+      Dimensions:
+        - Name: Environment
+          Value: production
+      Statistic: Maximum
+      Period: 3600
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: !Ref DeadManThresholdSeconds
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: breaching
+      AlarmActions:
+        - !Ref BackupSecurityEventsTopic
+      OKActions:
+        - !Ref BackupSecurityEventsTopic
+
+Outputs:
+  SnapshotBucketName:
+    Value: !Ref SnapshotBucket
+  SnapshotKmsKeyArn:
+    Value: !GetAtt SnapshotKmsKey.Arn
+  SnapshotWriterUserName:
+    Description: Create and rotate this user's access key out-of-band; never add an AWS::IAM::AccessKey resource.
+    Value: !Ref SnapshotWriterUser
+  LitestreamBucketName:
+    Value: !Ref LitestreamBucket
+  LitestreamKmsKeyArn:
+    Value: !GetAtt LitestreamKmsKey.Arn
+  LitestreamUserName:
+    Description: Create and rotate this user's access key separately from the snapshot writer.
+    Value: !Ref LitestreamUser
+  ExternalVerifierRoleArn:
+    Value: !GetAtt ExternalVerifierRole.Arn
+  RecoveryRoleArn:
+    Value: !GetAtt RecoveryRole.Arn
+  BackupSecurityEventsTopicArn:
+    Description: Add an approved external subscription out-of-band; this template assumes no destination.
+    Value: !Ref BackupSecurityEventsTopic
+  DeadManMetricContract:
+    Description: Publish DailySnapshotAgeSeconds with Environment=production; enable the alarm only after heartbeat delivery is proven.
+    Value: AnnurMasjid/Backups:DailySnapshotAgeSeconds:Environment=production
+  CloudTrailLogBucketName:
+    Value: !Ref CloudTrailLogBucket

@@ -111,9 +111,16 @@ the Railway dashboard for the same service that runs the API:
    create the initial account in a new database; they do not replace an existing admin.
 4. Deploy, create a small test record, restart/redeploy the service, and confirm the record
    remains before entering real accounting data.
-5. Use the admin JSON backup action regularly and before deployments, schema changes,
-   imports, or bulk edits. Store timestamped copies outside Railway with access restricted
-   to trusted administrators.
+5. Enable Railway daily, weekly, and monthly volume backups and use the snapshot-gated
+   production workflow before deployments, schema changes, and imports. Follow the
+   [Railway backup and production gate runbook](docs/operations/railway-backups.md).
+
+The repository includes reviewable AWS recovery infrastructure at
+`infra/aws/backup-stack.yaml`. It prepares separate immutable snapshot and Litestream
+stores, least-privilege runtime identities, external verification/recovery roles, CloudTrail
+visibility, and configurable alert/dead-man plumbing. The template creates no access keys,
+alert subscriptions, or live cloud resources by itself. Do not treat the browser JSON export
+as a disaster-recovery backup.
 
 Do not point `DB_PATH` at the repository or another ephemeral filesystem path in production.
 A deployment can replace ephemeral files even when the application itself starts normally.

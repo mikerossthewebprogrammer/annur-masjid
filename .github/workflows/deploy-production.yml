@@ -1,0 +1,107 @@
+name: Snapshot-gated production deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: annur-masjid-production-mutation
+  cancel-in-progress: false
+
+jobs:
+  backup-and-deploy:
+    name: Back up Railway volume, attest, and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+      RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
+      RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_SERVICE_ID }}
+      RAILWAY_VOLUME_ID: ${{ vars.RAILWAY_VOLUME_ID }}
+      RAILWAY_VOLUME_INSTANCE_ID: ${{ vars.RAILWAY_VOLUME_INSTANCE_ID }}
+      RAILWAY_VOLUME_MOUNT_PATH: /data
+      BACKUP_GATE_ATTESTATION_SECRET: ${{ secrets.BACKUP_GATE_ATTESTATION_SECRET }}
+      BACKUP_ALERT_WEBHOOK_URL: ${{ secrets.BACKUP_ALERT_WEBHOOK_URL }}
+      BACKUP_ALERT_REQUIRED: ${{ vars.BACKUP_ALERT_REQUIRED || 'false' }}
+
+    steps:
+      - name: Require the protected main branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "Production deployments must run from the main branch." >&2
+            exit 1
+          fi
+
+      - name: Check out the exact production commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Use pinned Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.0"
+          cache: npm
+
+      - name: Test the backup gate and infrastructure contract
+        run: npm run test:infra
+
+      - name: Create and verify the Railway volume backup
+        id: backup_gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          attestation="$RUNNER_TEMP/railway-backup-attestation.json"
+          node scripts/railway-backup-gate.mjs create \
+            --action deploy \
+            --commit "$GITHUB_SHA" \
+            --attestation-file "$attestation"
+          test -s "$attestation"
+          chmod 600 "$attestation"
+
+      - name: Consume the commit-bound gate attestation
+        shell: bash
+        run: |
+          set -euo pipefail
+          attestation="$RUNNER_TEMP/railway-backup-attestation.json"
+          node scripts/railway-backup-gate.mjs verify \
+            --action deploy \
+            --commit "$GITHUB_SHA" \
+            --attestation-file "$attestation" \
+            --consume
+          test -s "$attestation.consumed"
+
+      - name: Install the pinned Railway CLI
+        run: npm install --global @railway/cli@5.26.0
+
+      - name: Deploy the attested commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          railway up --ci \
+            --project "$RAILWAY_PROJECT_ID" \
+            --environment "$RAILWAY_ENVIRONMENT_ID" \
+            --service "$RAILWAY_SERVICE_ID" \
+            --message "Snapshot-gated deploy ${GITHUB_SHA}"
+
+      - name: Record sanitized gate evidence
+        if: success()
+        shell: bash
+        env:
+          BACKUP_ID: ${{ steps.backup_gate.outputs.backup_id }}
+          BACKUP_WORKFLOW_ID: ${{ steps.backup_gate.outputs.backup_workflow_id }}
+        run: |
+          {
+            echo "### Production backup gate"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Railway backup: \`${BACKUP_ID}\`"
+            echo "- Railway workflow: \`${BACKUP_WORKFLOW_ID}\`"
+            echo "- Action: \`deploy\`"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,11 +1,14 @@
 import express from 'express'
 import cors from 'cors'
+import multer from 'multer'
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
+import { mkdir, rename, unlink, writeFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { KMSClient } from '@aws-sdk/client-kms'
 import { S3Client } from '@aws-sdk/client-s3'
 import { openApplicationDatabase, resolveDatabasePath } from './db.js'
+import { isPathWithin } from './database/open.js'
 import { sanitizeBackupError } from './backup/alerts.js'
 import { createBackupScheduler } from './backup/scheduler.js'
 import { startLitestreamMonitor } from './litestream/status.js'
@@ -44,6 +47,14 @@ import {
 } from './security/mfa.js'
 import { consumeRecoveryCode, generateRecoveryCodes, storeRecoveryCodes } from './security/recovery-codes.js'
 import { requireRecentStepUp, stepUpConfig } from './security/step-up.js'
+import {
+  attachmentDisposition,
+  billingDocumentToApi,
+  cleanDocumentName,
+  extensionForDocument,
+  MAX_BILLING_DOCUMENT_BYTES,
+  validateBillingDocument,
+} from './billing-documents.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const DIST_DIR = join(__dirname, '..', 'dist')
@@ -374,6 +385,26 @@ export function createApp(database, options = {}) {
   const mfa = mfaConfig(env)
   const stepUp = stepUpConfig(env, mfa.mode)
   const requireStepUp = requireRecentStepUp(stepUp)
+  const billingDocumentsDir = resolve(options.billingDocumentsDir
+    || env.BILLING_DOCUMENTS_DIR
+    || join(dirname(resolveDatabasePath(env)), 'billing-documents'))
+  if (env.NODE_ENV === 'production' && env.RAILWAY_VOLUME_MOUNT_PATH && !isPathWithin(billingDocumentsDir, env.RAILWAY_VOLUME_MOUNT_PATH)) {
+    throw new Error('Production billing document storage must be inside RAILWAY_VOLUME_MOUNT_PATH.')
+  }
+  let billingDocumentsReady
+  const ensureBillingDocumentsDir = () => {
+    billingDocumentsReady ||= mkdir(billingDocumentsDir, { recursive: true, mode: 0o700 })
+    return billingDocumentsReady
+  }
+  const billingDocumentUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_BILLING_DOCUMENT_BYTES, files: 1, fields: 2 },
+  }).single('file')
+  const parseBillingDocumentUpload = (req, res, next) => billingDocumentUpload(req, res, (error) => {
+    if (!error) return next()
+    error.status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400
+    next(error)
+  })
   const app = express()
   configureTrustProxy(app, env)
   installHttpSecurity(app, { env })
@@ -1119,6 +1150,139 @@ export function createApp(database, options = {}) {
       createdAt: row.created_at,
     })) })
   })
+
+  // ---------- Billing document vault ----------
+  const billingDocumentRow = (id) => database.prepare(`
+    SELECT d.*, u.username AS uploaded_by_name
+    FROM billing_documents d LEFT JOIN users u ON u.id=d.uploaded_by
+    WHERE d.id=?
+  `).get(id)
+
+  app.get('/api/admin/billing-documents', currentAuth, requireAdmin, (_req, res) => {
+    const rows = database.prepare(`
+      SELECT d.*, u.username AS uploaded_by_name
+      FROM billing_documents d LEFT JOIN users u ON u.id=d.uploaded_by
+      ORDER BY d.document_date DESC, d.created_at DESC
+    `).all()
+    res.json({ documents: rows.map(billingDocumentToApi) })
+  })
+
+  app.post(
+    '/api/admin/billing-documents',
+    currentAuth,
+    requireAdmin,
+    parseBillingDocumentUpload,
+    asyncRoute(async (req, res) => {
+      const originalName = cleanDocumentName(req.file?.originalname)
+      const documentDate = String(req.body?.documentDate || '')
+      const note = cleanText(req.body?.note, 2000)
+      const mimeType = String(req.file?.mimetype || '').toLowerCase()
+      const error = validateBillingDocument({
+        name: originalName,
+        documentDate,
+        mimeType,
+        contents: req.file?.buffer,
+        isDate,
+      })
+      if (error) return res.status(400).json({ error })
+
+      const id = randomUUID()
+      const storedName = `${id}${extensionForDocument(mimeType)}`
+      const filePath = join(billingDocumentsDir, storedName)
+      let fileCreated = false
+      try {
+        await ensureBillingDocumentsDir()
+        await writeFile(filePath, req.file.buffer, { flag: 'wx', mode: 0o600 })
+        fileCreated = true
+        database.transaction(() => {
+          database.prepare(`
+            INSERT INTO billing_documents
+              (id,original_name,stored_name,document_date,note,mime_type,size_bytes,uploaded_by,created_at)
+            VALUES (?,?,?,?,?,?,?,?,?)
+          `).run(id, originalName, storedName, documentDate, note, mimeType, req.file.size, req.user.sub, now())
+          audit(database, req.user.sub, 'billing_document.create', 'billing_document', id, {
+            name: originalName, documentDate, sizeBytes: req.file.size,
+          })
+        })()
+      } catch (writeError) {
+        if (fileCreated) {
+          try { await unlink(filePath) } catch { /* preserve the original failure */ }
+        }
+        throw writeError
+      }
+      res.status(201).json({ document: billingDocumentToApi(billingDocumentRow(id)) })
+    }),
+  )
+
+  app.patch('/api/admin/billing-documents/:id', currentAuth, requireAdmin, (req, res) => {
+    const documentDate = String(req.body?.documentDate || '')
+    if (!isDate(documentDate)) return res.status(400).json({ error: 'সঠিক তারিখ দিন' })
+    const note = cleanText(req.body?.note, 2000)
+    const changed = database.transaction(() => {
+      const result = database.prepare('UPDATE billing_documents SET document_date=?,note=?,updated_at=? WHERE id=?')
+        .run(documentDate, note, now(), req.params.id)
+      if (result.changes) audit(database, req.user.sub, 'billing_document.update', 'billing_document', req.params.id, { documentDate })
+      return result.changes
+    })()
+    if (!changed) return res.status(404).json({ error: 'ডকুমেন্ট পাওয়া যায়নি' })
+    res.json({ document: billingDocumentToApi(billingDocumentRow(req.params.id)) })
+  })
+
+  app.get('/api/admin/billing-documents/:id/file', currentAuth, requireAdmin, (req, res, next) => {
+    const document = billingDocumentRow(req.params.id)
+    if (!document) return res.status(404).json({ error: 'ডকুমেন্ট পাওয়া যায়নি' })
+    const filePath = join(billingDocumentsDir, document.stored_name)
+    res.setHeader('Content-Type', document.mime_type)
+    res.setHeader('Content-Disposition', attachmentDisposition(document.original_name))
+    res.setHeader('Cache-Control', 'private, no-store')
+    res.sendFile(filePath, (error) => {
+      if (!error) return
+      if (error.code === 'ENOENT' && !res.headersSent) {
+        res.removeHeader('Content-Type')
+        res.removeHeader('Content-Disposition')
+        return res.status(404).json({ error: 'সংরক্ষিত ফাইলটি পাওয়া যায়নি' })
+      }
+      next(error)
+    })
+  })
+
+  app.delete('/api/admin/billing-documents/:id', currentAuth, requireAdmin, asyncRoute(async (req, res) => {
+    const document = billingDocumentRow(req.params.id)
+    if (!document) return res.status(404).json({ error: 'ডকুমেন্ট পাওয়া যায়নি' })
+    const filePath = join(billingDocumentsDir, document.stored_name)
+    const tombstonePath = `${filePath}.deleting-${randomUUID()}`
+    let quarantined = false
+    try {
+      await rename(filePath, tombstonePath)
+      quarantined = true
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+    }
+
+    let deleted = false
+    try {
+      database.transaction(() => {
+        const result = database.prepare('DELETE FROM billing_documents WHERE id=?').run(document.id)
+        deleted = result.changes === 1
+        if (deleted) audit(database, req.user.sub, 'billing_document.delete', 'billing_document', document.id, {
+          name: document.original_name, documentDate: document.document_date,
+        })
+      })()
+    } catch (error) {
+      if (quarantined) {
+        try { await rename(tombstonePath, filePath) } catch { /* preserve the database failure */ }
+      }
+      throw error
+    }
+
+    if (quarantined) {
+      try { await unlink(tombstonePath) } catch (error) {
+        if (error.code !== 'ENOENT') console.error('Billing document tombstone cleanup failed')
+      }
+    }
+    if (!deleted) return res.status(404).json({ error: 'ডকুমেন্ট পাওয়া যায়নি' })
+    res.json({ ok: true })
+  }))
 
   // ---------- Settings, backup, prayer times ----------
   app.put('/api/admin/finance-settings', currentAuth, requireAdmin, (req, res) => {

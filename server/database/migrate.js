@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { openDatabase, resolveDatabasePath } from './open.js'
 import { MINIMUM_SQLITE_VERSION, assertRuntimeSqliteVersion } from './validate.js'
 
-export const CURRENT_SCHEMA_VERSION = 8
+export const CURRENT_SCHEMA_VERSION = 9
 
 const now = () => new Date().toISOString()
 
@@ -267,6 +267,27 @@ export const migrations = [
           consumed_at TEXT
         );
         CREATE INDEX IF NOT EXISTS idx_auth_challenge_expiry ON auth_challenges(expires_at,consumed_at);
+      `)
+    },
+  },
+  {
+    version: 9,
+    name: 'billing_document_storage',
+    up(database) {
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS billing_documents (
+          id TEXT PRIMARY KEY,
+          original_name TEXT NOT NULL,
+          stored_name TEXT UNIQUE NOT NULL,
+          document_date TEXT NOT NULL,
+          note TEXT NOT NULL DEFAULT '',
+          mime_type TEXT NOT NULL,
+          size_bytes INTEGER NOT NULL,
+          uploaded_by INTEGER NOT NULL REFERENCES users(id),
+          created_at TEXT NOT NULL,
+          updated_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_billing_documents_date ON billing_documents(document_date DESC, created_at DESC);
       `)
     },
   },

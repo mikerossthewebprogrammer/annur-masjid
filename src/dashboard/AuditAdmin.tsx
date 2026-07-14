@@ -88,7 +88,7 @@ function labelAction(action: string) {
 
 function labelEntity(entity: string) {
   const labels: Record<string, string> = {
-    family: 'পরিবার', family_member: 'সদস্য', contribution_payment: 'পেমেন্ট', transaction: 'লেনদেন', user: 'ব্যবহারকারী', reminder: 'স্মরণ', setting: 'সেটিংস',
+    family: 'পরিবার', family_member: 'সদস্য', contribution_payment: 'পেমেন্ট', transaction: 'লেনদেন', user: 'ব্যবহারকারী', reminder: 'স্মরণ', setting: 'সেটিংস', billing_document: 'বিলিং ডকুমেন্ট',
   }
   return labels[entity] || entity
 }

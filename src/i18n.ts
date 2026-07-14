@@ -192,6 +192,7 @@ export const T = {
   tabTransactions: 'লেনদেন',
   tabOverview: 'সারসংক্ষেপ',
   tabFamilies: 'পরিবার ও চাঁদা',
+  tabDocuments: 'রসিদ ও বিল',
   tabAudit: 'পরিবর্তনের ইতিহাস',
   tabPrayer: 'নামাজের সময়',
   tabUsers: 'ব্যবহারকারী',

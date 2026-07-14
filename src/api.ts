@@ -162,6 +162,17 @@ export interface AuditEntry {
   createdAt: string
 }
 
+export interface BillingDocument {
+  id: string
+  name: string
+  documentDate: string
+  note: string
+  mimeType: string
+  sizeBytes: number
+  createdAt: string
+  uploadedBy: string | null
+}
+
 class ApiError extends Error {
   constructor(message: string, readonly status = 0, readonly code?: string) {
     super(message)
@@ -189,9 +200,9 @@ async function forceClientUpgrade() {
   window.location.reload()
 }
 
-async function request<T>(path: string, options: RequestInit = {}, allowCsrfRefresh = true): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}, allowCsrfRefresh = true, fallbackError = 'সার্ভার ত্রুটি'): Promise<T> {
   const headers: Record<string, string> = { ...(options.headers as Record<string, string>) }
-  if (options.body) headers['Content-Type'] = 'application/json'
+  if (options.body && !(options.body instanceof FormData) && !headers['Content-Type']) headers['Content-Type'] = 'application/json'
   const method = (options.method || 'GET').toUpperCase()
   if (!SAFE_METHODS.has(method)) {
     headers['X-Client-Auth-Version'] = CLIENT_AUTH_VERSION
@@ -213,9 +224,9 @@ async function request<T>(path: string, options: RequestInit = {}, allowCsrfRefr
     if (res.status === 403 && error?.code === 'CSRF_INVALID' && allowCsrfRefresh && path !== '/auth/session') {
       const restored = await request<{ user: User; csrfToken: string }>('/auth/session', {}, false)
       setSessionProof(restored.csrfToken)
-      return request<T>(path, options, false)
+      return request<T>(path, options, false, fallbackError)
     }
-    throw new ApiError(error?.error || 'সার্ভার ত্রুটি', res.status, error?.code)
+    throw new ApiError(error?.error || fallbackError, res.status, error?.code)
   }
   return data as T
 }
@@ -241,6 +252,16 @@ async function requestBlob(path: string): Promise<Blob> {
   } finally {
     window.clearTimeout(timeout)
   }
+}
+
+async function uploadBillingDocument(file: File, documentDate: string, note: string) {
+  const body = new FormData()
+  body.append('file', file)
+  body.append('documentDate', documentDate)
+  body.append('note', note)
+  return request<{ document: BillingDocument }>('/admin/billing-documents', {
+    method: 'POST', body,
+  }, true, 'ফাইল আপলোড করা যায়নি')
 }
 
 function queryString(values: Record<string, string | number | undefined>) {
@@ -386,6 +407,15 @@ export const api = {
       body: JSON.stringify({ rows: families }),
     }),
   listAudit: () => request<{ entries: AuditEntry[] }>('/audit-logs'),
+  listBillingDocuments: () => request<{ documents: BillingDocument[] }>('/admin/billing-documents'),
+  uploadBillingDocument,
+  updateBillingDocument: (id: string, documentDate: string, note: string) =>
+    request<{ document: BillingDocument }>(`/admin/billing-documents/${id}`, {
+      method: 'PATCH', body: JSON.stringify({ documentDate, note }),
+    }),
+  downloadBillingDocument: (id: string) => requestBlob(`/admin/billing-documents/${id}/file`),
+  deleteBillingDocument: (id: string) =>
+    request<{ ok: true }>(`/admin/billing-documents/${id}`, { method: 'DELETE' }),
   updateFinanceSettings: (loanDue: number) =>
     request<{ loanDue: number }>('/admin/finance-settings', { method: 'PUT', body: JSON.stringify({ loanDue }) }),
   downloadBackup: () => requestBlob('/admin/backup'),

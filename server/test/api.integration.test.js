@@ -1,42 +1,141 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { createDatabase } from '../db.js'
 import { createApp } from '../index.js'
 import { signToken } from '../auth.js'
 
 async function withServer(run) {
+  const billingDocumentsDir = mkdtempSync(join(tmpdir(), 'masjid-billing-documents-'))
   const database = createDatabase(':memory:', { seed: false })
   database.prepare("INSERT INTO users (username,password_hash,role,active,created_at) VALUES ('admin','x','admin',1,?)")
     .run(new Date().toISOString())
   database.prepare("INSERT INTO users (username,password_hash,role,active,created_at) VALUES ('editor','x','editor',1,?)")
     .run(new Date().toISOString())
-  const server = createApp(database).listen(0)
+  const server = createApp(database, { billingDocumentsDir }).listen(0)
   await once(server, 'listening')
   const baseUrl = `http://127.0.0.1:${server.address().port}`
   const token = signToken({ id: 1, username: 'admin', role: 'admin' })
   const editorToken = signToken({ id: 2, username: 'editor', role: 'editor' })
-  const requestWithToken = (authToken, path, options = {}) => fetch(`${baseUrl}${path}`, {
-    ...options,
-    headers: {
+  const requestWithToken = (authToken, path, options = {}) => {
+    const headers = {
       authorization: `Bearer ${authToken}`,
       'content-type': 'application/json',
       origin: 'http://localhost:5173',
       'sec-fetch-site': 'same-origin',
       ...options.headers,
-    },
-  })
+    }
+    if (options.body instanceof FormData) delete headers['content-type']
+    return fetch(`${baseUrl}${path}`, { ...options, headers })
+  }
+  const multipartOptions = (body) => ({ method: 'POST', body })
   const request = (path, options = {}) => requestWithToken(token, path, options)
   const requestAsEditor = (path, options = {}) => requestWithToken(editorToken, path, options)
   try {
-    await run({ baseUrl, database, request, requestAsEditor })
+    await run({ baseUrl, billingDocumentsDir, database, multipartOptions, request, requestAsEditor })
   } finally {
     server.close()
     await once(server, 'close')
     database.close()
+    rmSync(billingDocumentsDir, { recursive: true, force: true })
   }
 }
+
+test('stores, lists, downloads, audits, and deletes administrator billing documents', async () => {
+  await withServer(async ({ billingDocumentsDir, database, multipartOptions, request, requestAsEditor }) => {
+    const pdf = Buffer.from('%PDF-1.7\nreceipt fixture')
+    const uploadBody = new FormData()
+    uploadBody.append('file', new Blob([pdf], { type: 'application/pdf' }), 'July electricity.pdf')
+    uploadBody.append('documentDate', '2026-07-12')
+    uploadBody.append('note', 'Paid by bank')
+    const upload = await request('/api/admin/billing-documents', multipartOptions(uploadBody))
+    assert.equal(upload.status, 201)
+    const uploaded = (await upload.json()).document
+    assert.equal(uploaded.name, 'July electricity.pdf')
+    assert.equal(uploaded.documentDate, '2026-07-12')
+    assert.equal(uploaded.note, 'Paid by bank')
+    assert.equal(uploaded.mimeType, 'application/pdf')
+    assert.equal(uploaded.sizeBytes, pdf.length)
+    assert.equal(uploaded.uploadedBy, 'admin')
+
+    assert.equal((await requestAsEditor('/api/admin/billing-documents')).status, 403)
+    const list = await request('/api/admin/billing-documents')
+    assert.equal(list.status, 200)
+    assert.deepEqual((await list.json()).documents, [uploaded])
+
+    const updatedResponse = await request(`/api/admin/billing-documents/${uploaded.id}`, {
+      method: 'PATCH', body: JSON.stringify({ documentDate: '2026-07-13', note: 'Paid and verified' }),
+    })
+    assert.equal(updatedResponse.status, 200)
+    const updated = (await updatedResponse.json()).document
+    assert.equal(updated.documentDate, '2026-07-13')
+    assert.equal(updated.note, 'Paid and verified')
+
+    const stored = database.prepare('SELECT stored_name FROM billing_documents WHERE id=?').get(uploaded.id)
+    assert.deepEqual(readFileSync(join(billingDocumentsDir, stored.stored_name)), pdf)
+
+    const storedPath = join(billingDocumentsDir, stored.stored_name)
+    const hiddenPath = `${storedPath}.hidden`
+    renameSync(storedPath, hiddenPath)
+    const missingDownload = await request(`/api/admin/billing-documents/${uploaded.id}/file`)
+    assert.equal(missingDownload.status, 404)
+    assert.match(missingDownload.headers.get('content-type'), /^application\/json/)
+    assert.equal(missingDownload.headers.get('content-disposition'), null)
+    renameSync(hiddenPath, storedPath)
+
+    const download = await request(`/api/admin/billing-documents/${uploaded.id}/file`)
+    assert.equal(download.status, 200)
+    assert.equal(download.headers.get('content-type'), 'application/pdf')
+    assert.match(download.headers.get('content-disposition'), /^attachment; filename="July electricity\.pdf"; filename\*=UTF-8''/)
+    assert.deepEqual(Buffer.from(await download.arrayBuffer()), pdf)
+
+    const remove = await request(`/api/admin/billing-documents/${uploaded.id}`, { method: 'DELETE' })
+    assert.equal(remove.status, 200)
+    assert.equal((await request(`/api/admin/billing-documents/${uploaded.id}`, { method: 'DELETE' })).status, 404)
+    assert.equal(database.prepare('SELECT COUNT(*) AS n FROM billing_documents').get().n, 0)
+    assert.equal(database.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE entity_type='billing_document'").get().n, 3)
+  })
+})
+
+test('rejects production billing storage outside the configured persistent volume', () => {
+  const database = createDatabase(':memory:', { seed: false })
+  try {
+    assert.throws(() => createApp(database, {
+      env: {
+        NODE_ENV: 'production',
+        DB_PATH: '/data/data.sqlite',
+        RAILWAY_VOLUME_MOUNT_PATH: '/data',
+        BILLING_DOCUMENTS_DIR: '/tmp/ephemeral-documents',
+      },
+    }), /must be inside RAILWAY_VOLUME_MOUNT_PATH/)
+  } finally {
+    database.close()
+  }
+})
+
+test('rejects invalid or disguised billing document uploads without persisting a record', async () => {
+  await withServer(async ({ database, multipartOptions, request, requestAsEditor }) => {
+    const form = (contents, date) => {
+      const body = new FormData()
+      body.append('file', new Blob([contents], { type: 'application/pdf' }), 'receipt.pdf')
+      body.append('documentDate', date)
+      return body
+    }
+    const invalidDate = await request('/api/admin/billing-documents', multipartOptions(form('%PDF-1.7\nfixture', 'not-a-date')))
+    assert.equal(invalidDate.status, 400)
+
+    const disguised = await request('/api/admin/billing-documents', multipartOptions(form('<script>alert(1)</script>', '2026-07-12')))
+    assert.equal(disguised.status, 400)
+
+    const editorUpload = await requestAsEditor('/api/admin/billing-documents', multipartOptions(form('%PDF-1.7\nfixture', '2026-07-12')))
+    assert.equal(editorUpload.status, 403)
+    assert.equal(database.prepare('SELECT COUNT(*) AS n FROM billing_documents').get().n, 0)
+  })
+})
 
 test('public ledger hides private records and admin delete soft-voids', async () => {
   await withServer(async ({ database, request }) => {

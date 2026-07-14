@@ -11,8 +11,9 @@ import { OverviewAdmin } from './OverviewAdmin'
 import { FamiliesAdmin } from './FamiliesAdmin'
 import { AuditAdmin } from './AuditAdmin'
 import { StepUpDialog } from '../auth/StepUpDialog'
+import { BillingDocumentsAdmin } from './BillingDocumentsAdmin'
 
-type Tab = 'overview' | 'transactions' | 'families' | 'prayer' | 'users' | 'audit'
+type Tab = 'overview' | 'transactions' | 'families' | 'documents' | 'prayer' | 'users' | 'audit'
 
 export function Dashboard() {
   const { user, logout } = useAuth()
@@ -23,6 +24,7 @@ export function Dashboard() {
     { key: 'overview', label: T.tabOverview },
     { key: 'transactions', label: T.tabTransactions },
     { key: 'families', label: T.tabFamilies },
+    { key: 'documents', label: T.tabDocuments, adminOnly: true },
     { key: 'prayer', label: T.tabPrayer },
     { key: 'users', label: T.tabUsers, adminOnly: true },
     { key: 'audit', label: T.tabAudit, adminOnly: true },
@@ -94,6 +96,7 @@ export function Dashboard() {
         )}
         {tab === 'transactions' && <TransactionsAdmin />}
         {tab === 'families' && <FamiliesAdmin />}
+        {tab === 'documents' && user?.role === 'admin' && <BillingDocumentsAdmin />}
         {tab === 'prayer' && <PrayerTimesAdmin />}
         {tab === 'users' && user?.role === 'admin' && <UsersAdmin currentUserId={user.id} />}
         {tab === 'audit' && user?.role === 'admin' && <AuditAdmin />}

@@ -62,7 +62,7 @@ server-side sessions.
   session-bound CSRF proofs, durable throttling/lockout, and administrator TOTP MFA.
 - **Roles:** `admin` manages users and protected accounting records; `editor` can perform
   permitted day-to-day data entry. Last active admin can't be demoted/disabled (lockout guard).
-- **Tabs:** Overview, Transactions, Families, Prayer times, Users, and Audit.
+- **Tabs:** Overview, Transactions, Families, Billing documents, Prayer times, Users, and Audit.
 - **Overview:** live balance, current-period income and expenses, contribution collection,
   outstanding dues, overdue families, recent activity, and date/period filtering.
 - **Transactions:** dated income and expense entry, editing, filtering, and reporting.
@@ -71,6 +71,8 @@ server-side sessions.
 - **Users:** admin-only dashboard access management (create users, set role,
   activate/deactivate, reset password).
 - **Audit:** records protected accounting changes for accountability.
+- **Billing documents:** administrators can upload, search, download, annotate, date, and delete
+  PDF/image receipts and invoices. Files are private and every metadata or storage change is audited.
 - Public **Accounts** page + **Home** prayer times now read from the API (live shared data).
 
 API: `POST /api/auth/login`, `GET /api/auth/session`, `POST /api/auth/logout`,
@@ -108,6 +110,10 @@ Railway volume. The repository cannot declare that volume in `railway.json`; con
 the Railway dashboard for the same service that runs the API:
 
 1. Mount the dedicated Railway volume at `/data` and set `DB_PATH=/data/data.sqlite`.
+   Billing documents are stored under `/data/billing-documents` by default; set
+   `BILLING_DOCUMENTS_DIR` only when a different persistent path is required.
+   Railway volume backups cover both metadata and files. Litestream and encrypted SQLite
+   snapshots cover document metadata only, so they are not a complete document-vault restore.
 2. Keep exactly one service replica. The container holds a full-lifecycle advisory lock and
    starts only after production preflight and exclusive migrations succeed.
 3. Enable Railway daily, weekly, and monthly volume backups and use the snapshot-gated
@@ -130,7 +136,7 @@ A deployment can replace ephemeral files even when the application itself starts
 
 Configure values in the deployment secret store; only names belong in the repository.
 
-- Runtime/database: `NODE_ENV`, `DB_PATH`, `RAILWAY_VOLUME_MOUNT_PATH`, `PORT`,
+- Runtime/database: `NODE_ENV`, `DB_PATH`, `BILLING_DOCUMENTS_DIR`, `RAILWAY_VOLUME_MOUNT_PATH`, `PORT`,
   `TRUST_PROXY_HOPS`, `APP_ORIGIN`, `ALLOWED_ORIGINS`.
 - Sessions/auth rollout: `SESSION_CSRF_SECRET`, `SESSION_IDLE_TTL_SECONDS`,
   `SESSION_ABSOLUTE_TTL_SECONDS`, `AUTH_ACCEPT_LEGACY_BEARER`, `JWT_SECRET`,

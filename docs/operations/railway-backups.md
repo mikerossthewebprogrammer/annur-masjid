@@ -101,7 +101,7 @@ Environment variables:
 - `RAILWAY_TOKEN_TYPE`: `account` (default bearer header) or `project` (`Project-Access-Token` header).
 - `BACKUP_ALERT_REQUIRED`: set `true` only after the external endpoint is operational and its availability is accepted as a deployment dependency.
 
-Disable immediate GitHub autodeploy in Railway. Restrict dashboard deploy access. The production path is `.github/workflows/deploy-production.yml`, launched manually from `main`. A workflow run:
+Disable immediate GitHub autodeploy in Railway so it cannot bypass the backup gate. Restrict dashboard deploy access. The production path is `.github/workflows/deploy-production.yml`, triggered by every push to `main` and available for manual dispatch from `main`. A workflow run:
 
 1. serializes through a production mutation concurrency group;
 2. verifies the exact project, environment, service, volume, volume instance, and `/data` mount;

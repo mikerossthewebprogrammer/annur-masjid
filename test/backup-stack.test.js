@@ -86,11 +86,13 @@ test('external verifier can inspect object metadata but cannot decrypt or mutate
 
 test('production workflow gates a main-branch deploy and consumes its attestation first', async () => {
   const workflow = await readFile(workflowPath, 'utf8')
+  assert.match(workflow, /push:\s*\n\s*branches:\s*\n\s*- main/)
   assert.match(workflow, /workflow_dispatch:/)
   assert.match(workflow, /environment: production/)
   assert.match(workflow, /concurrency:/)
   assert.match(workflow, /railway-backup-gate\.mjs create/)
   assert.match(workflow, /railway-backup-gate\.mjs verify[\s\S]*--consume/)
   assert.ok(workflow.indexOf('railway-backup-gate.mjs verify') < workflow.indexOf('railway up'))
+  assert.match(workflow, /export RAILWAY_API_TOKEN="\$RAILWAY_TOKEN"[\s\S]*unset RAILWAY_TOKEN/)
   assert.doesNotMatch(workflow, /echo\s+.*RAILWAY_TOKEN/)
 })

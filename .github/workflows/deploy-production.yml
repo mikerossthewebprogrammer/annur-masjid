@@ -1,6 +1,9 @@
 name: Snapshot-gated production deploy
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -86,6 +89,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$RAILWAY_TOKEN_TYPE" == "account" ]]; then
+            export RAILWAY_API_TOKEN="$RAILWAY_TOKEN"
+            unset RAILWAY_TOKEN
+          fi
           railway up --ci \
             --project "$RAILWAY_PROJECT_ID" \
             --environment "$RAILWAY_ENVIRONMENT_ID" \

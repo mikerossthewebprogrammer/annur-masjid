@@ -74,27 +74,28 @@ for (const id of requestedIds) {
   }
 }
 
-const workflowIds = []
-for (const id of requestedIds) {
-  const backup = backupsById.get(id)
-  const data = await graphqlRequest(DELETE_MUTATION, { volumeInstanceId, volumeInstanceBackupId: id })
-  const workflowId = data.volumeInstanceBackupDelete?.workflowId
-  console.log(`Delete requested: ${id}  ${backup.name}  workflow=${workflowId ?? 'none'}`)
-  if (workflowId) workflowIds.push(workflowId)
-}
-
-const deadline = Date.now() + 5 * 60_000
-for (const workflowId of workflowIds) {
+// Railway serializes backup deletion per volume ("Backup deletion already in
+// progress"), so each workflow must complete before the next delete request.
+async function waitForWorkflow(workflowId, deadline) {
   while (true) {
     const data = await graphqlRequest(WORKFLOW_QUERY, { workflowId })
     const status = data.workflowStatus?.status
-    if (status === 'Complete') break
+    if (status === 'Complete') return
     if (status === 'Error') {
       throw new Error(`delete workflow ${workflowId} failed: ${data.workflowStatus?.error ?? 'unknown'}`)
     }
     if (Date.now() >= deadline) throw new Error('delete workflows did not complete before timeout')
     await new Promise((resolvePromise) => setTimeout(resolvePromise, 2_000))
   }
+}
+
+const deadline = Date.now() + 10 * 60_000
+for (const id of requestedIds) {
+  const backup = backupsById.get(id)
+  const data = await graphqlRequest(DELETE_MUTATION, { volumeInstanceId, volumeInstanceBackupId: id })
+  const workflowId = data.volumeInstanceBackupDelete?.workflowId
+  console.log(`Delete requested: ${id}  ${backup.name}  workflow=${workflowId ?? 'none'}`)
+  if (workflowId) await waitForWorkflow(workflowId, deadline)
 }
 
 const remaining = await listBackups(listClient)

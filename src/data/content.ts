@@ -12,7 +12,7 @@ export const prayers = [
 
 export const committeeLeadership = [
   { role: T.president, name: 'মোঃ রেজাউল করিম তালুকদার', order: '০১' },
-  { role: T.secretary, name: 'মোঃ জাহাঙ্গীর আলম', order: '০২' },
+  { role: T.secretary, name: 'মোঃ জাহাঙ্গীর আলম তালুকদার', order: '০২' },
   { role: T.treasurer, name: 'ইশতিয়াক আহমেদ তালুকদার', order: '০৩' },
 ]
 

@@ -40,13 +40,6 @@ const BACKUP_CREATE_MUTATION = `mutation GateBackupCreate($volumeInstanceId: Str
   }
 }`
 
-const WORKFLOW_QUERY = `query GateWorkflowStatus($workflowId: String!) {
-  workflowStatus(workflowId: $workflowId) {
-    status
-    error
-  }
-}`
-
 function requireValue(value, name) {
   if (!value) throw new Error(`${name} is required`)
   return value
@@ -183,22 +176,11 @@ export async function createBackupGate({
   const workflowId = createData.volumeInstanceBackupCreate?.workflowId
   if (!workflowId) throw new Error('Railway did not return a backup workflow ID')
 
+  // Railway does not authorize the workflowStatus query for workspace-scoped
+  // tokens, so completion is verified by the backup actually appearing in the
+  // backup list — direct evidence of the artifact rather than workflow
+  // bookkeeping. The gate still fails closed on timeout below.
   const deadline = startedAt + timeoutMs
-  while (true) {
-    const workflowData = await graphql({
-      ...client,
-      query: WORKFLOW_QUERY,
-      variables: { workflowId },
-    })
-    const status = workflowData.workflowStatus?.status
-    if (status === 'Complete') break
-    if (status === 'Error') throw new Error('Railway backup workflow failed')
-    if (status === 'NotFound') throw new Error('Railway backup workflow was not found')
-    if (status !== 'Running') throw new Error('Railway backup workflow returned an unknown status')
-    if (now() >= deadline) throw new Error('Railway backup workflow timed out')
-    await sleep(pollIntervalMs)
-  }
-
   while (true) {
     const backups = await listBackups(client)
     const backup = backups.find((candidate) => candidate.name === backupName && !existingBackupIds.has(candidate.id))

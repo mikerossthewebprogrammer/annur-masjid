@@ -124,7 +124,19 @@ async function graphql({ endpoint, token, tokenType, query, variables, fetchImpl
   } catch {
     throw new Error('Railway GraphQL returned invalid JSON')
   }
-  if (payload.errors?.length) throw new Error(`Railway GraphQL request failed (${payload.errors.length} errors)`)
+  if (payload.errors?.length) {
+    // Surface the API's own reason (auth, scope, schema) so CI failures are
+    // diagnosable. Responses never carry the token, so this stays redaction-safe.
+    const detail = payload.errors
+      .slice(0, 3)
+      .map((graphqlError) => {
+        const path = Array.isArray(graphqlError.path) ? graphqlError.path.join('.') : null
+        const code = graphqlError.extensions?.code
+        return [path, graphqlError.message, code && `[${code}]`].filter(Boolean).join(': ')
+      })
+      .join('; ')
+    throw new Error(`Railway GraphQL request failed (${payload.errors.length} errors): ${detail}`)
+  }
   if (!payload.data) throw new Error('Railway GraphQL response did not include data')
   return payload.data
 }

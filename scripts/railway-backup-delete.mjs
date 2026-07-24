@@ -17,13 +17,6 @@ const DELETE_MUTATION = `mutation GateBackupDelete($volumeInstanceId: String!, $
   }
 }`
 
-const WORKFLOW_QUERY = `query GateWorkflowStatus($workflowId: String!) {
-  workflowStatus(workflowId: $workflowId) {
-    status
-    error
-  }
-}`
-
 function requireEnv(name) {
   const value = process.env[name]
   if (!value) throw new Error(`${name} is required`)
@@ -75,27 +68,42 @@ for (const id of requestedIds) {
 }
 
 // Railway serializes backup deletion per volume ("Backup deletion already in
-// progress"), so each workflow must complete before the next delete request.
-async function waitForWorkflow(workflowId, deadline) {
+// progress") and its workflowStatus query rejects deletion workflow IDs, so
+// completion is observed through the backup list instead: retry a delete
+// while the volume lock is held, then wait until the ID leaves the list.
+function sleep(milliseconds) {
+  return new Promise((resolvePromise) => setTimeout(resolvePromise, milliseconds))
+}
+
+async function requestDeleteWithRetry(id, deadline) {
   while (true) {
-    const data = await graphqlRequest(WORKFLOW_QUERY, { workflowId })
-    const status = data.workflowStatus?.status
-    if (status === 'Complete') return
-    if (status === 'Error') {
-      throw new Error(`delete workflow ${workflowId} failed: ${data.workflowStatus?.error ?? 'unknown'}`)
+    try {
+      const data = await graphqlRequest(DELETE_MUTATION, { volumeInstanceId, volumeInstanceBackupId: id })
+      return data.volumeInstanceBackupDelete?.workflowId ?? null
+    } catch (error) {
+      if (!/already in progress/i.test(error.message)) throw error
+      if (Date.now() >= deadline) throw new Error('previous deletion did not release the volume before timeout')
+      await sleep(3_000)
     }
-    if (Date.now() >= deadline) throw new Error('delete workflows did not complete before timeout')
-    await new Promise((resolvePromise) => setTimeout(resolvePromise, 2_000))
+  }
+}
+
+async function waitForRemoval(id, deadline) {
+  while (true) {
+    const current = await listBackups(listClient)
+    if (!current.some((backup) => backup.id === id)) return
+    if (Date.now() >= deadline) throw new Error(`backup ${id} was still present after timeout`)
+    await sleep(3_000)
   }
 }
 
 const deadline = Date.now() + 10 * 60_000
 for (const id of requestedIds) {
   const backup = backupsById.get(id)
-  const data = await graphqlRequest(DELETE_MUTATION, { volumeInstanceId, volumeInstanceBackupId: id })
-  const workflowId = data.volumeInstanceBackupDelete?.workflowId
+  const workflowId = await requestDeleteWithRetry(id, deadline)
   console.log(`Delete requested: ${id}  ${backup.name}  workflow=${workflowId ?? 'none'}`)
-  if (workflowId) await waitForWorkflow(workflowId, deadline)
+  await waitForRemoval(id, deadline)
+  console.log(`Deleted: ${id}  ${backup.name}`)
 }
 
 const remaining = await listBackups(listClient)

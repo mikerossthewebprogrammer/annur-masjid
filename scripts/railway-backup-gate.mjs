@@ -141,7 +141,7 @@ async function graphql({ endpoint, token, tokenType, query, variables, fetchImpl
   return payload.data
 }
 
-async function listBackups(client) {
+export async function listBackups(client) {
   const data = await graphql({
     ...client,
     query: BACKUP_LIST_QUERY,

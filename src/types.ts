@@ -1,1 +1,1 @@
-export type Screen = 'home' | 'activities' | 'accounts' | 'donate'
+export type Screen = 'home' | 'activities' | 'accounts' | 'families' | 'donate'

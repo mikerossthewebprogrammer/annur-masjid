@@ -1,0 +1,7 @@
+# The family contribution roster carries household names and phone numbers.
+# It is public to anyone with the link, but is kept out of search results.
+User-agent: *
+Disallow: /api/public/families
+Disallow: /api/public/contribution-metrics
+
+Allow: /

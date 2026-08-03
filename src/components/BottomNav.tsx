@@ -6,6 +6,7 @@ const tabs: { label: string; icon: string; screen: Screen }[] = [
   { label: T.navHome, icon: '⌂', screen: 'home' },
   { label: T.navActivities, icon: '◷', screen: 'activities' },
   { label: T.navAccounts, icon: '৳', screen: 'accounts' },
+  { label: T.navFamilies, icon: '☗', screen: 'families' },
   { label: T.navDonate, icon: '♥', screen: 'donate' },
 ]
 

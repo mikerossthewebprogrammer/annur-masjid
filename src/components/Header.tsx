@@ -6,6 +6,7 @@ const navLinks: { label: string; screen: Screen }[] = [
   { label: T.navHome, screen: 'home' },
   { label: T.navActivities, screen: 'activities' },
   { label: T.navAccounts, screen: 'accounts' },
+  { label: T.familiesTitle, screen: 'families' },
 ]
 
 export function Header({

@@ -14,9 +14,11 @@
 
 import { readFileSync } from 'node:fs'
 
-const csvPath = process.argv[2]
-if (!csvPath) {
-  console.error('Usage: node scripts/import-families.mjs <families.csv>')
+const args = process.argv.slice(2)
+const checkOnly = args.includes('--check')
+const csvPath = args.find((arg) => !arg.startsWith('--'))
+if (!csvPath && !checkOnly) {
+  console.error('Usage: node scripts/import-families.mjs [--check] <families.csv>')
   process.exit(1)
 }
 
@@ -82,8 +84,10 @@ function toDrafts(text) {
 }
 
 async function main() {
-  const drafts = toDrafts(readFileSync(csvPath, 'utf8'))
-  console.log(`Parsed ${drafts.length} families from ${csvPath}`)
+  // Parse whenever a CSV is given, even under --check, so the clash report has
+  // something to compare the target roster against.
+  const drafts = csvPath ? toDrafts(readFileSync(csvPath, 'utf8')) : []
+  if (csvPath) console.log(`Parsed ${drafts.length} families from ${csvPath}`)
 
   const loginRes = await fetch(`${base}/api/auth/login`, {
     method: 'POST',
@@ -96,10 +100,35 @@ async function main() {
     throw new Error(`Login needs MFA (authState=${login.authState}); import through the dashboard CSV button instead`)
   }
   const cookie = (loginRes.headers.getSetCookie?.() || []).map((value) => value.split(';')[0]).join('; ')
+  const authHeaders = { ...baseHeaders, cookie, 'X-CSRF-Token': login.csrfToken }
+
+  // Always report what is already there. Importing onto an existing roster is
+  // the mistake worth catching before it happens, not after.
+  const year = new Date().getFullYear()
+  const existingRes = await fetch(`${base}/api/families?year=${year}&status=all`, { headers: authHeaders })
+  if (existingRes.ok) {
+    const existing = (await existingRes.json()).families || []
+    console.log(`Target already holds ${existing.length} families`)
+    if (existing.length) {
+      const codes = existing.map((family) => family.code).sort()
+      console.log(`  codes ${codes[0]} … ${codes[codes.length - 1]}`)
+      const clashes = drafts.filter((draft) => codes.includes(draft.code)).map((draft) => draft.code)
+      if (clashes.length) {
+        console.log(`  ${clashes.length} of the CSV codes already exist and would be rejected: ${clashes.slice(0, 5).join(', ')}${clashes.length > 5 ? ' …' : ''}`)
+      }
+    }
+  } else {
+    console.log(`Could not read the existing roster (${existingRes.status})`)
+  }
+
+  if (checkOnly) {
+    console.log('Check only — nothing was written.')
+    return
+  }
 
   const importRes = await fetch(`${base}/api/families/import`, {
     method: 'POST',
-    headers: { ...baseHeaders, cookie, 'X-CSRF-Token': login.csrfToken },
+    headers: authHeaders,
     body: JSON.stringify({ rows: drafts }),
   })
   const result = await importRes.json()

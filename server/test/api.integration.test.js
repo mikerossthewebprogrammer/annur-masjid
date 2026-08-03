@@ -206,6 +206,123 @@ test('records a partial family payment exactly once, preserves its plan, and voi
   })
 })
 
+// Builds a roster spanning every reachable contribution status, both tiers,
+// and three houses. Annual periods are used because a single period maps
+// cleanly onto one status.
+async function seedFilterRoster(request) {
+  const make = async (body) => {
+    const response = await request('/api/families', { method: 'POST', body: JSON.stringify(body) })
+    assert.equal(response.status, 201)
+    return (await response.json()).family
+  }
+  const pay = async (family, amount, periodKey) => {
+    const response = await request(`/api/families/${family.id}/payments`, {
+      method: 'POST',
+      body: JSON.stringify({
+        requestId: `seed-roster-payment-${family.id}`,
+        date: '2026-02-01',
+        amount,
+        allocations: [{ periodKey, amount }],
+      }),
+    })
+    assert.equal(response.status, 201)
+  }
+
+  // Due 2026-01-01 (past) and settled in full.
+  const paid = await make({
+    name: 'Paid Household', frequency: 'annual', amount: 1200, dueDay: 1,
+    startDate: '2026-01-01', address: 'সরকারবাড়ী',
+  })
+  await pay(paid, 1200, '2026')
+
+  // Due 2026-12-28 (future) with part of the fee received.
+  const partial = await make({
+    name: 'Partial Household', frequency: 'annual', amount: 1200, dueDay: 28,
+    startDate: '2026-12-01', address: 'ফকিরবাড়ী',
+  })
+  await pay(partial, 500, '2026')
+
+  // Due 2026-01-01 (past) with nothing received.
+  const overdue = await make({
+    name: 'Overdue Household', frequency: 'annual', amount: 700, dueDay: 1,
+    startDate: '2026-01-01', address: 'সরকারবাড়ী',
+  })
+
+  // Due 2026-12-28 (future) with nothing received.
+  const notDue = await make({
+    name: 'Not Yet Due Household', frequency: 'annual', amount: 700, dueDay: 28,
+    startDate: '2026-12-01', address: 'গোয়ালবাড়ী',
+  })
+
+  // Starts in a later year, so 2026 generates no periods at all.
+  const noPeriods = await make({
+    name: 'Future Roster Household', frequency: 'annual', amount: 700, dueDay: 1,
+    startDate: '2027-05-01', address: 'গোয়ালবাড়ী',
+  })
+
+  return { paid, partial, overdue, notDue, noPeriods }
+}
+
+const namesOf = (payload) => payload.families.map((family) => family.name).sort()
+
+test('filters families by contribution status, tier, and house without collapsing the option lists', async () => {
+  await withServer(async ({ request }) => {
+    const roster = await seedFilterRoster(request)
+
+    const statusFor = async (status) =>
+      namesOf(await (await request(`/api/families?year=2026&status=${status}`)).json())
+
+    assert.deepEqual(await statusFor('paid'), ['Paid Household'])
+    assert.deepEqual(await statusFor('partial'), ['Partial Household'])
+    assert.deepEqual(await statusFor('overdue'), ['Overdue Household'])
+    assert.deepEqual(await statusFor('not_due'), ['Not Yet Due Household'])
+    // A family whose plan starts in a later year has no 2026 period to be
+    // measured against, which summarizePeriods reports as unpaid.
+    assert.deepEqual(await statusFor('unpaid'), ['Future Roster Household'])
+
+    // Deactivating the fully-paid household must not change its payment status,
+    // proving the record axis and the contribution axis stay independent.
+    const deactivate = await request(`/api/families/${roster.paid.id}`, {
+      method: 'PATCH', body: JSON.stringify({ active: false }),
+    })
+    assert.equal(deactivate.status, 200)
+    assert.deepEqual(await statusFor('inactive'), ['Paid Household'])
+    assert.deepEqual(await statusFor('paid'), ['Paid Household'])
+
+    const tier1200 = await (await request('/api/families?year=2026&amount=1200')).json()
+    assert.deepEqual(namesOf(tier1200), ['Paid Household', 'Partial Household'])
+
+    const goyal = await (await request('/api/families?year=2026&house=গোয়ালবাড়ী')).json()
+    assert.deepEqual(namesOf(goyal), ['Future Roster Household', 'Not Yet Due Household'])
+
+    // Both filters apply together, not either.
+    const combined = await (await request('/api/families?year=2026&amount=700&status=overdue')).json()
+    assert.deepEqual(namesOf(combined), ['Overdue Household'])
+
+    // Options come from the unfiltered roster: filtering to one tier must still
+    // offer the other, or the dropdown strands the user on its current value.
+    assert.deepEqual(tier1200.options.amounts, [1200, 700])
+    assert.deepEqual(goyal.options.amounts, [1200, 700])
+    assert.deepEqual(
+      [...goyal.options.houses].sort(),
+      ['গোয়ালবাড়ী', 'ফকিরবাড়ী', 'সরকারবাড়ী'].sort(),
+    )
+
+    // An unrecognized status falls back to the full roster rather than erroring.
+    const bogus = await request('/api/families?year=2026&status=not-a-status')
+    assert.equal(bogus.status, 200)
+    assert.equal((await bogus.json()).families.length, 5)
+
+    // The list still carries house so the UI can display it.
+    const all = await (await request('/api/families?year=2026')).json()
+    assert.equal(all.families.find((family) => family.name === 'Overdue Household').address, 'সরকারবাড়ী')
+
+    // Search continues to match code, name, and phone.
+    const searched = await (await request('/api/families?year=2026&search=overdue')).json()
+    assert.deepEqual(namesOf(searched), ['Overdue Household'])
+  })
+})
+
 test('charges one family fee regardless of member count and separates its cash transaction from donations', async () => {
   await withServer(async ({ request }) => {
     const familyResponse = await request('/api/families', {

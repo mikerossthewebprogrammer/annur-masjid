@@ -290,6 +290,7 @@ function familySummary(database, family, year, periods, context) {
     headName: family.head_name,
     phone: family.phone,
     active: !!family.active,
+    address: family.address,
     frequency: family.contribution_frequency,
     amount: family.contribution_amount,
     memberCount,
@@ -299,6 +300,55 @@ function familySummary(database, family, year, periods, context) {
     status: summary.status,
     lastPaymentDate: lastPayment,
   }
+}
+
+// Contribution statuses come from summarizePeriods; active/inactive is the
+// separate record-level axis and must stay independent of payment state.
+const FAMILY_STATUS_FILTERS = ['all', 'active', 'inactive', 'paid', 'partial', 'unpaid', 'overdue', 'not_due']
+const CONTRIBUTION_STATUS_FILTERS = ['paid', 'partial', 'unpaid', 'overdue', 'not_due']
+
+function parseFamilyFilters(query) {
+  const amount = Number(query?.amount)
+  return {
+    search: cleanText(query?.search || query?.q, 160).toLowerCase(),
+    status: FAMILY_STATUS_FILTERS.includes(query?.status) ? query.status : 'all',
+    amount: Number.isInteger(amount) && amount > 0 ? amount : null,
+    house: cleanText(query?.house, 500),
+  }
+}
+
+// Record-level filter: everything knowable without computing contribution periods.
+function matchesFamilyRow(family, filters) {
+  if (filters.search && ![family.code, family.name, family.head_name, family.phone]
+    .some((value) => String(value || '').toLowerCase().includes(filters.search))) return false
+  if (filters.amount != null && family.contribution_amount !== filters.amount) return false
+  if (filters.house && family.address !== filters.house) return false
+  return true
+}
+
+// Summary-level filter: needs the derived contribution status.
+function matchesFamilySummary(summary, filters) {
+  if (filters.status === 'active') return summary.active
+  if (filters.status === 'inactive') return !summary.active
+  if (CONTRIBUTION_STATUS_FILTERS.includes(filters.status)) return summary.status === filters.status
+  return true
+}
+
+// Derived from the caller's full roster, never the filtered result — options
+// computed after filtering collapse to the choice already selected.
+function familyFilterOptions(rows) {
+  return {
+    amounts: [...new Set(rows.map((row) => row.contribution_amount))].sort((a, b) => b - a),
+    houses: [...new Set(rows.map((row) => row.address).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'bn')),
+  }
+}
+
+function listFamilySummaries(database, rows, year, filters) {
+  const summaryContext = loadFamilySummaryContext(database)
+  return rows
+    .filter((family) => matchesFamilyRow(family, filters))
+    .map((family) => familySummary(database, family, year, undefined, summaryContext))
+    .filter((summary) => matchesFamilySummary(summary, filters))
 }
 
 function familyDetail(database, family, year) {
@@ -874,18 +924,9 @@ export function createApp(database, options = {}) {
   app.get('/api/families', currentAuth, (req, res) => {
     const year = getYear(req.query.year)
     if (!year) return res.status(400).json({ error: 'Invalid year' })
-    const search = cleanText(req.query.search || req.query.q, 160).toLowerCase()
-    const status = ['all', 'active', 'inactive', 'overdue'].includes(req.query.status) ? req.query.status : 'all'
     const rows = database.prepare('SELECT * FROM families ORDER BY active DESC, code, name').all()
-      .filter((family) => !search || [family.code, family.name, family.head_name, family.phone].some((value) => value.toLowerCase().includes(search)))
-    const summaryContext = loadFamilySummaryContext(database)
-    const families = rows.map((family) => familySummary(database, family, year, undefined, summaryContext)).filter((family) => {
-      if (status === 'active') return family.active
-      if (status === 'inactive') return !family.active
-      if (status === 'overdue') return family.status === 'overdue'
-      return true
-    })
-    res.json({ families })
+    const families = listFamilySummaries(database, rows, year, parseFamilyFilters(req.query))
+    res.json({ families, options: familyFilterOptions(rows) })
   })
 
   app.post('/api/families', currentAuth, requireAdmin, (req, res, next) => {

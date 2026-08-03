@@ -67,6 +67,7 @@ export const menuItems = [
   { label: T.prayerTimes, ar: 'الصلاة', screen: 'home' as const },
   { label: T.activities, ar: 'الأنشطة', screen: 'activities' as const },
   { label: `${T.navAccounts} ও অর্থ`, ar: 'الحسابات', screen: 'accounts' as const },
+  { label: T.familiesTitle, ar: 'الاشتراكات', screen: 'families' as const },
   { label: T.donate, ar: 'الصدقة', screen: 'donate' as const },
   { label: 'পরিচালনা', ar: 'الإدارة', screen: 'home' as const },
 ]

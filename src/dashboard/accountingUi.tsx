@@ -57,17 +57,24 @@ export function EmptyState({ children }: { children: ReactNode }) {
   return <div style={{ padding: 24, textAlign: 'center', color: C.muted, fontSize: 13 }}>{children}</div>
 }
 
+// Single source for contribution-status wording and colour. Chips, filter
+// dropdowns, and charts all read this so they cannot describe the same status
+// differently. `chart` is the solid fill charts need; `bg` is the chip wash.
+export const STATUS_META: Record<string, { text: string; color: string; bg: string; chart: string }> = {
+  paid: { text: 'পরিশোধিত', color: C.green, bg: 'rgba(15,92,74,.12)', chart: C.green },
+  partial: { text: 'আংশিক', color: C.goldInk, bg: 'rgba(201,162,39,.15)', chart: C.gold },
+  unpaid: { text: 'অপরিশোধিত', color: C.danger, bg: 'rgba(164,68,46,.11)', chart: C.muted2 },
+  overdue: { text: 'বকেয়া', color: C.danger, bg: 'rgba(164,68,46,.13)', chart: C.danger },
+  not_due: { text: 'এখনও বাকি নয়', color: C.muted, bg: 'rgba(138,140,124,.12)', chart: C.muted },
+  active: { text: 'সক্রিয়', color: C.green, bg: 'rgba(15,92,74,.12)', chart: C.green },
+  inactive: { text: 'নিষ্ক্রিয়', color: C.muted, bg: 'rgba(138,140,124,.12)', chart: C.muted },
+}
+
+// The order the five contribution states are offered and charted in.
+export const CONTRIBUTION_STATUSES = ['paid', 'partial', 'overdue', 'not_due', 'unpaid'] as const
+
 export function StatusChip({ status }: { status: string }) {
-  const config: Record<string, { text: string; color: string; bg: string }> = {
-    paid: { text: 'পরিশোধিত', color: C.green, bg: 'rgba(15,92,74,.12)' },
-    partial: { text: 'আংশিক', color: C.goldInk, bg: 'rgba(201,162,39,.15)' },
-    unpaid: { text: 'অপরিশোধিত', color: C.danger, bg: 'rgba(164,68,46,.11)' },
-    overdue: { text: 'বকেয়া', color: C.danger, bg: 'rgba(164,68,46,.13)' },
-    not_due: { text: 'এখনও বাকি নয়', color: C.muted, bg: 'rgba(138,140,124,.12)' },
-    active: { text: 'সক্রিয়', color: C.green, bg: 'rgba(15,92,74,.12)' },
-    inactive: { text: 'নিষ্ক্রিয়', color: C.muted, bg: 'rgba(138,140,124,.12)' },
-  }
-  const c = config[status] ?? { text: status, color: C.muted, bg: 'rgba(138,140,124,.12)' }
+  const c = STATUS_META[status] ?? { text: status, color: C.muted, bg: 'rgba(138,140,124,.12)', chart: C.muted }
   return <span style={{ display: 'inline-block', padding: '3px 8px', borderRadius: 999, fontSize: 10.5, fontWeight: 800, color: c.color, background: c.bg }}>{c.text}</span>
 }
 

@@ -173,7 +173,24 @@ export const T = {
   navHome: 'হোম',
   navActivities: 'কার্যক্রম',
   navAccounts: 'হিসাব',
+  navFamilies: 'চাঁদা',
   navDonate: 'দান করুন',
+
+  // ---- Public family contribution roster ----
+  familiesTitle: 'পরিবার ও চাঁদা',
+  familiesTitleAr: 'الاشتراكات',
+  familiesSubtitle: 'মহল্লার প্রতিটি পরিবারের বার্ষিক চাঁদার হিসাব',
+  familiesSearch: 'নাম, কোড বা ফোন দিয়ে খুঁজুন…',
+  familiesAllStatuses: 'সব অবস্থা',
+  familiesAllTiers: 'সব হার',
+  familiesAllHouses: 'সব বাড়ি',
+  familiesEmpty: 'এই শর্তে কোনো পরিবার পাওয়া যায়নি।',
+  familiesLoadError: 'পরিবারের তালিকা লোড করা যায়নি।',
+  familiesBack: '← পরিবারের তালিকা',
+  familiesPayments: 'জমার বিবরণ',
+  familiesNoPayments: 'এখনও কোনো জমা হয়নি।',
+  familiesNoPhone: 'ফোন নেই',
+  familiesCount: (shown: number, total: number) => `${toBn(total)} টি পরিবারের মধ্যে ${toBn(shown)} টি`,
 
   // ---- Dashboard / auth ----
   dashboard: 'ড্যাশবোর্ড',

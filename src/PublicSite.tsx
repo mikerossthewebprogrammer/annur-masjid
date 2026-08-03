@@ -6,6 +6,7 @@ import { BottomNav } from './components/BottomNav'
 import { Home } from './screens/Home'
 import { Activities } from './screens/Activities'
 import { Accounts } from './screens/Accounts'
+import { Families } from './screens/Families'
 import { Donate } from './screens/Donate'
 
 export default function PublicSite() {
@@ -28,6 +29,7 @@ export default function PublicSite() {
         {screen === 'home' && <Home />}
         {screen === 'activities' && <Activities />}
         {screen === 'accounts' && <Accounts />}
+        {screen === 'families' && <Families />}
         {screen === 'donate' && <Donate />}
       </main>
 

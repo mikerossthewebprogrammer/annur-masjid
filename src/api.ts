@@ -100,6 +100,7 @@ export interface FamilySummary {
   name: string
   headName?: string
   phone?: string
+  address?: string
   active: boolean
   frequency: 'monthly' | 'annual'
   amount: number
@@ -109,6 +110,58 @@ export interface FamilySummary {
   outstanding?: number
   lastPaymentDate?: string | null
   status?: ContributionStatus
+}
+
+// Tier and house choices, derived server-side from the unfiltered roster so
+// narrowing the list never removes the option you would use to widen it again.
+export interface FamilyFilterOptions {
+  amounts: number[]
+  houses: string[]
+}
+
+export interface ContributionGroup {
+  key: string | number
+  households: number
+  expected: number
+  collected: number
+  outstanding: number
+  collectionRate: number
+}
+
+export interface ContributionMetrics {
+  year: number
+  progress: { expected: number; collected: number; outstanding: number; collectionRate: number; households: number }
+  statuses: Record<string, number>
+  tiers: ContributionGroup[]
+  houses: ContributionGroup[]
+  monthly: { month: number; amount: number; cumulative: number }[]
+}
+
+// What the public site may see. Deliberately narrower than FamilySummary.
+export interface PublicFamily {
+  id: number
+  code: string
+  name: string
+  headName?: string
+  phone?: string
+  address?: string
+  frequency: 'monthly' | 'annual'
+  amount: number
+  expected?: number
+  paid?: number
+  outstanding?: number
+  status?: ContributionStatus
+}
+
+export interface PublicFamilyPayment {
+  date: string
+  amount: number
+  method?: string
+  reference?: string
+}
+
+export interface PublicFamilyDetail extends PublicFamily {
+  payments: PublicFamilyPayment[]
 }
 
 export interface FamilyDetail extends FamilySummary {
@@ -355,8 +408,18 @@ export const api = {
     const [year, monthNumber] = month.split('-').map(Number)
     return request<OverviewData>(`/admin/overview${queryString({ year, month: monthNumber })}`)
   },
-  listFamilies: (filters: { search?: string; year?: number; status?: string } = {}) =>
-    request<{ families: FamilySummary[] }>(`/families${queryString(filters)}`),
+  listFamilies: (filters: { search?: string; year?: number; status?: string; amount?: number; house?: string } = {}) =>
+    request<{ families: FamilySummary[]; options: FamilyFilterOptions }>(`/families${queryString(filters)}`),
+  getContributionMetrics: (year: number) =>
+    request<{ metrics: ContributionMetrics }>(`/families/metrics${queryString({ year })}`),
+
+  // Public surface — no authentication, deliberately narrow payloads.
+  listPublicFamilies: (filters: { search?: string; year?: number; status?: string; amount?: number; house?: string } = {}) =>
+    request<{ families: PublicFamily[]; options: FamilyFilterOptions }>(`/public/families${queryString(filters)}`),
+  getPublicFamily: (id: number, year: number) =>
+    request<{ family: PublicFamilyDetail }>(`/public/families/${id}${queryString({ year })}`),
+  getPublicContributionMetrics: (year: number) =>
+    request<{ metrics: ContributionMetrics }>(`/public/contribution-metrics${queryString({ year })}`),
   getFamily: (id: number, year: number) =>
     request<{ family: FamilyDetail }>(`/families/${id}${queryString({ year })}`),
   createFamily: (draft: FamilyDraft) =>

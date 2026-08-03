@@ -14,6 +14,7 @@ import { createBackupScheduler } from './backup/scheduler.js'
 import { startLitestreamMonitor } from './litestream/status.js'
 import { runBackupPipeline } from './backup/snapshot.js'
 import { calculatePeriodSummary, generateContributionPeriods, summarizePeriods, validatePaymentAllocations } from './accounting.js'
+import { contributionMetrics } from './contribution-metrics.js'
 import { createAuthBoundary, publicUser, requireAdmin } from './auth.js'
 import {
   argon2WritesEnabled,
@@ -290,6 +291,7 @@ function familySummary(database, family, year, periods, context) {
     headName: family.head_name,
     phone: family.phone,
     active: !!family.active,
+    address: family.address,
     frequency: family.contribution_frequency,
     amount: family.contribution_amount,
     memberCount,
@@ -299,6 +301,70 @@ function familySummary(database, family, year, periods, context) {
     status: summary.status,
     lastPaymentDate: lastPayment,
   }
+}
+
+// Contribution statuses come from summarizePeriods; active/inactive is the
+// separate record-level axis and must stay independent of payment state.
+const FAMILY_STATUS_FILTERS = ['all', 'active', 'inactive', 'paid', 'partial', 'unpaid', 'overdue', 'not_due']
+const CONTRIBUTION_STATUS_FILTERS = ['paid', 'partial', 'unpaid', 'overdue', 'not_due']
+
+function parseFamilyFilters(query) {
+  const amount = Number(query?.amount)
+  return {
+    search: cleanText(query?.search || query?.q, 160).toLowerCase(),
+    status: FAMILY_STATUS_FILTERS.includes(query?.status) ? query.status : 'all',
+    amount: Number.isInteger(amount) && amount > 0 ? amount : null,
+    house: cleanText(query?.house, 500),
+  }
+}
+
+// Record-level filter: everything knowable without computing contribution periods.
+function matchesFamilyRow(family, filters) {
+  if (filters.search && ![family.code, family.name, family.head_name, family.phone]
+    .some((value) => String(value || '').toLowerCase().includes(filters.search))) return false
+  if (filters.amount != null && family.contribution_amount !== filters.amount) return false
+  if (filters.house && family.address !== filters.house) return false
+  return true
+}
+
+// Summary-level filter: needs the derived contribution status.
+function matchesFamilySummary(summary, filters) {
+  if (filters.status === 'active') return summary.active
+  if (filters.status === 'inactive') return !summary.active
+  if (CONTRIBUTION_STATUS_FILTERS.includes(filters.status)) return summary.status === filters.status
+  return true
+}
+
+// Derived from the caller's full roster, never the filtered result — options
+// computed after filtering collapse to the choice already selected.
+function familyFilterOptions(rows) {
+  return {
+    amounts: [...new Set(rows.map((row) => row.contribution_amount))].sort((a, b) => b - a),
+    houses: [...new Set(rows.map((row) => row.address).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'bn')),
+  }
+}
+
+// Metrics always describe the whole active roster, never the filtered view, so
+// the headline figures stay stable while the user narrows the list. Restricted
+// to active families to match /api/overview and the public surface.
+function contributionMetricsFor(database, year) {
+  const rows = database.prepare('SELECT * FROM families WHERE active=1 ORDER BY code, name').all()
+  const summaries = listFamilySummaries(database, rows, year, parseFamilyFilters({}))
+  const payments = database.prepare(`
+    SELECT p.payment_date, p.amount, p.voided_at
+    FROM contribution_payments p
+    JOIN families f ON f.id = p.family_id
+    WHERE p.voided_at IS NULL AND f.active = 1
+  `).all()
+  return contributionMetrics({ summaries, payments, year })
+}
+
+function listFamilySummaries(database, rows, year, filters) {
+  const summaryContext = loadFamilySummaryContext(database)
+  return rows
+    .filter((family) => matchesFamilyRow(family, filters))
+    .map((family) => familySummary(database, family, year, undefined, summaryContext))
+    .filter((summary) => matchesFamilySummary(summary, filters))
 }
 
 function familyDetail(database, family, year) {
@@ -871,21 +937,70 @@ export function createApp(database, options = {}) {
   app.get('/api/overview', currentAuth, overview)
 
   // ---------- Families ----------
+  // Every field the public site may show is named here. A column added to the
+  // families table, or a field added to familySummary for the dashboard, stays
+  // private until someone adds it to this projection on purpose.
+  const publicFamily = (summary) => ({
+    id: summary.id,
+    code: summary.code,
+    name: summary.name,
+    headName: summary.headName,
+    phone: summary.phone,
+    address: summary.address,
+    frequency: summary.frequency,
+    amount: summary.amount,
+    expected: summary.expected,
+    paid: summary.paid,
+    outstanding: summary.outstanding,
+    status: summary.status,
+  })
+
+  const publicPayment = (row) => ({
+    date: row.payment_date,
+    amount: row.amount,
+    method: row.method,
+    reference: row.reference,
+  })
+
+  const activeFamilyRows = () =>
+    database.prepare('SELECT * FROM families WHERE active=1 ORDER BY code, name').all()
+
+  app.get('/api/public/families', (req, res) => {
+    const year = getYear(req.query.year)
+    if (!year) return res.status(400).json({ error: 'Invalid year' })
+    const rows = activeFamilyRows()
+    const families = listFamilySummaries(database, rows, year, parseFamilyFilters(req.query)).map(publicFamily)
+    res.json({ families, options: familyFilterOptions(rows) })
+  })
+
+  app.get('/api/public/contribution-metrics', (req, res) => {
+    const year = getYear(req.query.year)
+    if (!year) return res.status(400).json({ error: 'Invalid year' })
+    res.json({ metrics: contributionMetricsFor(database, year) })
+  })
+
+  app.get('/api/public/families/:id', (req, res) => {
+    const year = getYear(req.query.year)
+    if (!year) return res.status(400).json({ error: 'Invalid year' })
+    const family = findFamily(database, req.params.id)
+    // Deactivated households leave the public roster entirely, including by id.
+    if (!family || !family.active) return res.status(404).json({ error: 'Family not found' })
+    const summary = familySummary(database, family, year, undefined, loadFamilySummaryContext(database))
+    const payments = database.prepare(`
+      SELECT payment_date, amount, method, reference
+      FROM contribution_payments
+      WHERE family_id = ? AND voided_at IS NULL
+      ORDER BY payment_date DESC
+    `).all(family.id)
+    res.json({ family: { ...publicFamily(summary), payments: payments.map(publicPayment) } })
+  })
+
   app.get('/api/families', currentAuth, (req, res) => {
     const year = getYear(req.query.year)
     if (!year) return res.status(400).json({ error: 'Invalid year' })
-    const search = cleanText(req.query.search || req.query.q, 160).toLowerCase()
-    const status = ['all', 'active', 'inactive', 'overdue'].includes(req.query.status) ? req.query.status : 'all'
     const rows = database.prepare('SELECT * FROM families ORDER BY active DESC, code, name').all()
-      .filter((family) => !search || [family.code, family.name, family.head_name, family.phone].some((value) => value.toLowerCase().includes(search)))
-    const summaryContext = loadFamilySummaryContext(database)
-    const families = rows.map((family) => familySummary(database, family, year, undefined, summaryContext)).filter((family) => {
-      if (status === 'active') return family.active
-      if (status === 'inactive') return !family.active
-      if (status === 'overdue') return family.status === 'overdue'
-      return true
-    })
-    res.json({ families })
+    const families = listFamilySummaries(database, rows, year, parseFamilyFilters(req.query))
+    res.json({ families, options: familyFilterOptions(rows) })
   })
 
   app.post('/api/families', currentAuth, requireAdmin, (req, res, next) => {
@@ -931,6 +1046,15 @@ export function createApp(database, options = {}) {
       }
     })
     res.json({ imported, errors })
+  })
+
+  // Must stay ahead of '/api/families/:id'. Express matches in registration
+  // order, so a later registration lets :id capture the literal "metrics",
+  // which findFamily coerces to NaN and answers with a 404.
+  app.get('/api/families/metrics', currentAuth, (req, res) => {
+    const year = getYear(req.query.year)
+    if (!year) return res.status(400).json({ error: 'Invalid year' })
+    res.json({ metrics: contributionMetricsFor(database, year) })
   })
 
   const getFamilyDetail = (req, res) => {

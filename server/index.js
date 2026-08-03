@@ -937,6 +937,64 @@ export function createApp(database, options = {}) {
   app.get('/api/overview', currentAuth, overview)
 
   // ---------- Families ----------
+  // Every field the public site may show is named here. A column added to the
+  // families table, or a field added to familySummary for the dashboard, stays
+  // private until someone adds it to this projection on purpose.
+  const publicFamily = (summary) => ({
+    id: summary.id,
+    code: summary.code,
+    name: summary.name,
+    headName: summary.headName,
+    phone: summary.phone,
+    address: summary.address,
+    frequency: summary.frequency,
+    amount: summary.amount,
+    expected: summary.expected,
+    paid: summary.paid,
+    outstanding: summary.outstanding,
+    status: summary.status,
+  })
+
+  const publicPayment = (row) => ({
+    date: row.payment_date,
+    amount: row.amount,
+    method: row.method,
+    reference: row.reference,
+  })
+
+  const activeFamilyRows = () =>
+    database.prepare('SELECT * FROM families WHERE active=1 ORDER BY code, name').all()
+
+  app.get('/api/public/families', (req, res) => {
+    const year = getYear(req.query.year)
+    if (!year) return res.status(400).json({ error: 'Invalid year' })
+    const rows = activeFamilyRows()
+    const families = listFamilySummaries(database, rows, year, parseFamilyFilters(req.query)).map(publicFamily)
+    res.json({ families, options: familyFilterOptions(rows) })
+  })
+
+  app.get('/api/public/contribution-metrics', (req, res) => {
+    const year = getYear(req.query.year)
+    if (!year) return res.status(400).json({ error: 'Invalid year' })
+    res.json({ metrics: contributionMetricsFor(database, year) })
+  })
+
+  app.get('/api/public/families/:id', (req, res) => {
+    const year = getYear(req.query.year)
+    if (!year) return res.status(400).json({ error: 'Invalid year' })
+    const family = findFamily(database, req.params.id)
+    // Deactivated households leave the public roster entirely, including by id.
+    if (!family || !family.active) return res.status(404).json({ error: 'Family not found' })
+    const summary = familySummary(database, family, year, undefined, loadFamilySummaryContext(database))
+    const payments = database.prepare(`
+      SELECT payment_date, amount, method, reference
+      FROM contribution_payments
+      WHERE family_id = ? AND voided_at IS NULL
+      ORDER BY payment_date DESC
+    `).all(family.id)
+    res.json({ family: { ...publicFamily(summary), payments: payments.map(publicPayment) } })
+  })
+
   app.get('/api/families', currentAuth, (req, res) => {
     const year = getYear(req.query.year)
     if (!year) return res.status(400).json({ error: 'Invalid year' })

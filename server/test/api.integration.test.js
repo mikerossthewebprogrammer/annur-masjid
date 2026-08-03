@@ -383,6 +383,108 @@ test('contribution metrics stay at zero before any payment is recorded', async (
   })
 })
 
+// Fields that must never reach the public surface. Checked recursively so a
+// nested payment or metric object cannot smuggle one through.
+const FORBIDDEN_PUBLIC_FIELDS = [
+  'notes', 'note', 'received_by', 'receivedBy', 'voided_at', 'voidedAt',
+  'void_reason', 'voidReason', 'voided_by', 'voidedBy',
+  'request_key', 'requestKey', 'ledger_transaction_id', 'ledgerTransactionId',
+  'created_by', 'createdBy', 'password_hash',
+]
+
+function assertNoForbiddenFields(value, path = 'response') {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => assertNoForbiddenFields(item, `${path}[${index}]`))
+    return
+  }
+  if (!value || typeof value !== 'object') return
+  for (const key of Object.keys(value)) {
+    assert.ok(
+      !FORBIDDEN_PUBLIC_FIELDS.includes(key),
+      `${path}.${key} must not be published`,
+    )
+    assertNoForbiddenFields(value[key], `${path}.${key}`)
+  }
+}
+
+test('public family endpoints publish an allowlist and never leak internal fields', async () => {
+  await withServer(async ({ baseUrl, database, request }) => {
+    const roster = await seedFilterRoster(request)
+    // Internal-only text that must not appear anywhere in a public payload.
+    await request(`/api/families/${roster.paid.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ notes: 'INTERNAL-COMMITTEE-NOTE', phone: '01711111111' }),
+    })
+
+    const publicGet = (path) => fetch(`${baseUrl}${path}`)
+
+    const listResponse = await publicGet('/api/public/families?year=2026')
+    assert.equal(listResponse.status, 200, 'public list must not require auth')
+    const list = await listResponse.json()
+    assertNoForbiddenFields(list)
+    assert.ok(!JSON.stringify(list).includes('INTERNAL-COMMITTEE-NOTE'))
+
+    // Phone is published deliberately: the roster doubles as a contact list.
+    const paidRow = list.families.find((family) => family.name === 'Paid Household')
+    assert.equal(paidRow.phone, '01711111111')
+    assert.equal(paidRow.address, 'সরকারবাড়ী')
+    assert.equal(paidRow.status, 'paid')
+    assert.equal(paidRow.amount, 1200)
+
+    // Inactive households drop off the public roster but stay in the admin list.
+    await request(`/api/families/${roster.overdue.id}`, {
+      method: 'PATCH', body: JSON.stringify({ active: false }),
+    })
+    const afterDeactivate = await (await publicGet('/api/public/families?year=2026')).json()
+    assert.ok(!afterDeactivate.families.some((family) => family.name === 'Overdue Household'))
+    const adminList = await (await request('/api/families?year=2026&status=inactive')).json()
+    assert.ok(adminList.families.some((family) => family.name === 'Overdue Household'))
+
+    // Detail exposes payments, but only date/amount/method/reference.
+    const detailResponse = await publicGet(`/api/public/families/${roster.paid.id}?year=2026`)
+    assert.equal(detailResponse.status, 200)
+    const detail = await detailResponse.json()
+    assertNoForbiddenFields(detail)
+    assert.equal(detail.family.payments.length, 1)
+    assert.deepEqual(
+      Object.keys(detail.family.payments[0]).sort(),
+      ['amount', 'date', 'method', 'reference'],
+    )
+
+    // An inactive household is not readable by direct id either.
+    assert.equal((await publicGet(`/api/public/families/${roster.overdue.id}?year=2026`)).status, 404)
+    assert.equal((await publicGet('/api/public/families/999999?year=2026')).status, 404)
+
+    const metricsResponse = await publicGet('/api/public/contribution-metrics?year=2026')
+    assert.equal(metricsResponse.status, 200)
+    const publicMetrics = (await metricsResponse.json()).metrics
+    assertNoForbiddenFields(publicMetrics)
+
+    // Public and admin metrics agree even with an inactive family present.
+    const adminMetrics = (await (await request('/api/families/metrics?year=2026')).json()).metrics
+    assert.equal(publicMetrics.progress.expected, adminMetrics.progress.expected)
+    assert.equal(publicMetrics.progress.collected, adminMetrics.progress.collected)
+    assert.equal(publicMetrics.progress.outstanding, adminMetrics.progress.outstanding)
+
+    // Filters partition the public list the same way they do the admin list.
+    const publicTier = await (await publicGet('/api/public/families?year=2026&amount=700')).json()
+    assert.deepEqual(namesOf(publicTier), ['Future Roster Household', 'Not Yet Due Household'])
+    assert.deepEqual(publicTier.options.amounts, [1200, 700])
+
+    assert.equal((await publicGet('/api/public/families?year=1500')).status, 400)
+    assert.equal((await publicGet('/api/public/contribution-metrics?year=1500')).status, 400)
+
+    // The public surface is read-only.
+    const write = await fetch(`${baseUrl}/api/public/families`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://localhost:5173', 'sec-fetch-site': 'same-origin' },
+      body: JSON.stringify({ name: 'Injected' }),
+    })
+    assert.ok(write.status === 404 || write.status === 405, `expected no public write route, got ${write.status}`)
+    assert.equal(database.prepare("SELECT COUNT(*) AS n FROM families WHERE name='Injected'").get().n, 0)
+  })
+})
+
 test('charges one family fee regardless of member count and separates its cash transaction from donations', async () => {
   await withServer(async ({ request }) => {
     const familyResponse = await request('/api/families', {

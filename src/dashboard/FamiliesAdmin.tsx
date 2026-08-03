@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   api,
   ApiError,
+  type ContributionMetrics,
   type ContributionPayment,
   type FamilyDetail,
   type FamilyDraft,
+  type FamilyFilterOptions,
   type FamilySummary,
 } from '../api'
+import { ContributionMetricsPanel } from '../components/ContributionMetricsPanel'
 import { formatTk, toBn } from '../i18n'
 import { C, F } from '../theme'
 import { card, fieldLabel, primaryBtn, subtleBtn } from './ui'
@@ -14,6 +17,7 @@ import { downloadText, makeCsv, parseCsv } from './csv'
 import { useAuth } from '../auth/AuthContext'
 import {
   compactButton,
+  CONTRIBUTION_STATUSES,
   dangerButton,
   EmptyState,
   ErrorPanel,
@@ -21,6 +25,7 @@ import {
   inputStyle,
   Money,
   SectionHeading,
+  STATUS_META,
   StatusChip,
 } from './accountingUi'
 
@@ -55,8 +60,12 @@ export function FamiliesAdmin() {
   const { user } = useAuth()
   const canManage = user?.role === 'admin'
   const [families, setFamilies] = useState<FamilySummary[]>([])
+  const [options, setOptions] = useState<FamilyFilterOptions>({ amounts: [], houses: [] })
+  const [metrics, setMetrics] = useState<ContributionMetrics | null>(null)
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('active')
+  const [amount, setAmount] = useState('')
+  const [house, setHouse] = useState('')
   const [year, setYear] = useState(thisYear)
   const [selectedId, setSelectedId] = useState<FamilyId | null>(null)
   const [detail, setDetail] = useState<FamilyDetail | null>(null)
@@ -72,14 +81,27 @@ export function FamiliesAdmin() {
     setLoading(true)
     setError('')
     try {
-      const result = await api.listFamilies({ search: search.trim(), year, status })
+      // Metrics describe the whole roster, so they load alongside the filtered
+      // list from the same year — the two can never show different years.
+      const [result, metricsResult] = await Promise.all([
+        api.listFamilies({
+          search: search.trim(),
+          year,
+          status,
+          amount: amount ? Number(amount) : undefined,
+          house: house || undefined,
+        }),
+        api.getContributionMetrics(year),
+      ])
       setFamilies(result.families)
+      setOptions(result.options ?? { amounts: [], houses: [] })
+      setMetrics(metricsResult.metrics)
     } catch (err) {
       setError(messageOf(err, 'পরিবারের তালিকা লোড করা যায়নি।'))
     } finally {
       setLoading(false)
     }
-  }, [search, status, year])
+  }, [search, status, amount, house, year])
 
   const loadDetail = useCallback(async (id: FamilyId) => {
     setDetailLoading(true)
@@ -233,11 +255,26 @@ export function FamiliesAdmin() {
         </div>
       </div>
 
+      {metrics && <ContributionMetricsPanel metrics={metrics} />}
+
       <div style={{ ...card, padding: 13, marginBottom: 14 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))', gap: 9 }}>
           <input aria-label="পরিবার অনুসন্ধান" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="কোড, নাম বা ফোন দিয়ে খুঁজুন…" style={inputStyle} />
           <select aria-label="পরিবারের অবস্থা" value={status} onChange={(event) => setStatus(event.target.value)} style={inputStyle}>
-            <option value="all">সব পরিবার</option><option value="active">সক্রিয়</option><option value="inactive">নিষ্ক্রিয়</option><option value="overdue">বকেয়া</option>
+            <option value="all">সব পরিবার</option>
+            <option value="active">সক্রিয়</option>
+            <option value="inactive">নিষ্ক্রিয়</option>
+            {CONTRIBUTION_STATUSES.map((value) => (
+              <option key={value} value={value}>{STATUS_META[value].text}</option>
+            ))}
+          </select>
+          <select aria-label="চাঁদার হার" value={amount} onChange={(event) => setAmount(event.target.value)} style={inputStyle}>
+            <option value="">সব হার</option>
+            {options.amounts.map((value) => <option key={value} value={value}>{formatTk(value)}</option>)}
+          </select>
+          <select aria-label="বাড়ি" value={house} onChange={(event) => setHouse(event.target.value)} style={inputStyle}>
+            <option value="">সব বাড়ি</option>
+            {options.houses.map((value) => <option key={value} value={value}>{value}</option>)}
           </select>
           <select aria-label="চাঁদার বছর" value={year} onChange={(event) => setYear(Number(event.target.value))} style={inputStyle}>
             {yearOptions().map((value) => <option key={value} value={value}>{toBn(value)}</option>)}
@@ -253,7 +290,9 @@ export function FamiliesAdmin() {
           <button key={family.id} type="button" onClick={() => setSelectedId(family.id)} style={familyRow}>
             <div style={{ flex: '1 1 210px', minWidth: 0, textAlign: 'left' }}>
               <div style={{ color: C.ink, fontWeight: 800, fontSize: 14 }}>{family.name} <span style={{ color: C.muted, fontSize: 10.5 }}>({family.code})</span></div>
-              <div style={{ color: C.muted, fontSize: 11 }}>{family.headName || 'পরিবার প্রধান দেওয়া হয়নি'} · {family.phone || 'ফোন নেই'} · {toBn(family.memberCount || 0)} জন</div>
+              <div style={{ color: C.muted, fontSize: 11 }}>
+                {family.address || 'বাড়ি নেই'} · {family.phone || 'ফোন নেই'} · {toBn(family.memberCount || 0)} জন
+              </div>
             </div>
             <div style={{ minWidth: 100, textAlign: 'left' }}><div style={miniLabel}>চাঁদা</div><Money value={family.amount} /> <span style={{ color: C.muted, fontSize: 10 }}>/{family.frequency === 'annual' ? 'বছর' : 'মাস'}</span></div>
             <div style={{ minWidth: 94, textAlign: 'left' }}><div style={miniLabel}>বকেয়া</div><Money value={family.outstanding || 0} color={(family.outstanding || 0) > 0 ? C.danger : C.green} /></div>

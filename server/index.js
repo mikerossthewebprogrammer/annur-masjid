@@ -14,6 +14,7 @@ import { createBackupScheduler } from './backup/scheduler.js'
 import { startLitestreamMonitor } from './litestream/status.js'
 import { runBackupPipeline } from './backup/snapshot.js'
 import { calculatePeriodSummary, generateContributionPeriods, summarizePeriods, validatePaymentAllocations } from './accounting.js'
+import { contributionMetrics } from './contribution-metrics.js'
 import { createAuthBoundary, publicUser, requireAdmin } from './auth.js'
 import {
   argon2WritesEnabled,
@@ -341,6 +342,21 @@ function familyFilterOptions(rows) {
     amounts: [...new Set(rows.map((row) => row.contribution_amount))].sort((a, b) => b - a),
     houses: [...new Set(rows.map((row) => row.address).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'bn')),
   }
+}
+
+// Metrics always describe the whole active roster, never the filtered view, so
+// the headline figures stay stable while the user narrows the list. Restricted
+// to active families to match /api/overview and the public surface.
+function contributionMetricsFor(database, year) {
+  const rows = database.prepare('SELECT * FROM families WHERE active=1 ORDER BY code, name').all()
+  const summaries = listFamilySummaries(database, rows, year, parseFamilyFilters({}))
+  const payments = database.prepare(`
+    SELECT p.payment_date, p.amount, p.voided_at
+    FROM contribution_payments p
+    JOIN families f ON f.id = p.family_id
+    WHERE p.voided_at IS NULL AND f.active = 1
+  `).all()
+  return contributionMetrics({ summaries, payments, year })
 }
 
 function listFamilySummaries(database, rows, year, filters) {
@@ -972,6 +988,15 @@ export function createApp(database, options = {}) {
       }
     })
     res.json({ imported, errors })
+  })
+
+  // Must stay ahead of '/api/families/:id'. Express matches in registration
+  // order, so a later registration lets :id capture the literal "metrics",
+  // which findFamily coerces to NaN and answers with a 404.
+  app.get('/api/families/metrics', currentAuth, (req, res) => {
+    const year = getYear(req.query.year)
+    if (!year) return res.status(400).json({ error: 'Invalid year' })
+    res.json({ metrics: contributionMetricsFor(database, year) })
   })
 
   const getFamilyDetail = (req, res) => {

@@ -323,6 +323,66 @@ test('filters families by contribution status, tier, and house without collapsin
   })
 })
 
+test('serves contribution metrics for the active roster from a route the :id handler cannot shadow', async () => {
+  await withServer(async ({ baseUrl, request }) => {
+    const roster = await seedFilterRoster(request)
+
+    const response = await request('/api/families/metrics?year=2026')
+    // A 404 here means Express matched "metrics" as :id instead.
+    assert.equal(response.status, 200)
+    const { metrics } = await response.json()
+
+    // 1200 + 1200 + 700 + 700, plus 0 for the household with no 2026 period.
+    assert.equal(metrics.progress.expected, 3800)
+    assert.equal(metrics.progress.collected, 1700)
+    assert.equal(metrics.progress.outstanding, 2100)
+    assert.equal(metrics.progress.households, 5)
+    assert.deepEqual(metrics.statuses, { paid: 1, partial: 1, unpaid: 1, overdue: 1, not_due: 1 })
+
+    assert.deepEqual(metrics.tiers.map((tier) => [tier.key, tier.households]), [[1200, 2], [700, 3]])
+    assert.equal(metrics.tiers.reduce((sum, tier) => sum + tier.expected, 0), metrics.progress.expected)
+    assert.deepEqual(
+      metrics.houses.map((house) => [house.key, house.households]).sort(),
+      [['গোয়ালবাড়ী', 2], ['ফকিরবাড়ী', 1], ['সরকারবাড়ী', 2]].sort(),
+    )
+
+    // Both seeded payments landed in February.
+    assert.equal(metrics.monthly.length, 12)
+    assert.equal(metrics.monthly[1].amount, 1700)
+    assert.equal(metrics.monthly[11].cumulative, 1700)
+
+    // Deactivating a household removes it from every metric.
+    await request(`/api/families/${roster.overdue.id}`, {
+      method: 'PATCH', body: JSON.stringify({ active: false }),
+    })
+    const after = (await (await request('/api/families/metrics?year=2026')).json()).metrics
+    assert.equal(after.progress.households, 4)
+    assert.equal(after.progress.expected, 3100)
+    assert.equal(after.statuses.overdue, 0)
+
+    assert.equal((await request('/api/families/metrics?year=1500')).status, 400)
+    assert.equal((await fetch(`${baseUrl}/api/families/metrics?year=2026`)).status, 401)
+  })
+})
+
+test('contribution metrics stay at zero before any payment is recorded', async () => {
+  await withServer(async ({ request }) => {
+    const created = await request('/api/families', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'Unpaid Household', frequency: 'annual', amount: 1200,
+        dueDay: 1, startDate: '2026-01-01', address: 'সরকারবাড়ী',
+      }),
+    })
+    assert.equal(created.status, 201)
+
+    const { metrics } = await (await request('/api/families/metrics?year=2026')).json()
+    assert.equal(metrics.progress.collected, 0)
+    assert.equal(metrics.progress.collectionRate, 0, 'must be 0, not NaN')
+    assert.ok(metrics.monthly.every((point) => point.cumulative === 0))
+  })
+})
+
 test('charges one family fee regardless of member count and separates its cash transaction from donations', async () => {
   await withServer(async ({ request }) => {
     const familyResponse = await request('/api/families', {

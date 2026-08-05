@@ -127,7 +127,7 @@ export function BillingDocumentsAdmin() {
       </div>
 
       <form onSubmit={upload} style={{ ...card, padding: 18, marginBottom: 18 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 14, alignItems: 'start' }}>
+        <div className="admin-form-grid" style={{ alignItems: 'start', gap: 14 }}>
           <div>
             <label htmlFor="billing-file" style={fieldLabel}>ডকুমেন্ট</label>
             <input
@@ -158,8 +158,8 @@ export function BillingDocumentsAdmin() {
       {error && <div style={{ marginBottom: 14 }}><ErrorPanel message={error} retry={load} /></div>}
 
       <section style={card}>
-        <div style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderBottom: '1px solid rgba(15,92,74,.08)' }}>
-          <div style={{ flex: 1, minWidth: 180, color: C.green, fontWeight: 800 }}>সংরক্ষিত ডকুমেন্ট · {toBn(documents.length)}</div>
+        <div className="admin-card-row" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderBottom: '1px solid rgba(15,92,74,.08)' }}>
+          <div style={{ flex: 1, minWidth: 0, color: C.green, fontWeight: 800 }}>সংরক্ষিত ডকুমেন্ট · {toBn(documents.length)}</div>
           <label htmlFor="billing-search" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>ডকুমেন্ট খুঁজুন</label>
           <input id="billing-search" className="filter-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="নাম, তারিখ বা নোট খুঁজুন…" style={{ width: 'min(100%, 290px)' }} />
         </div>
@@ -173,7 +173,7 @@ export function BillingDocumentsAdmin() {
             {filtered.map((document) => (
               <article key={document.id} style={{ padding: '15px 16px', borderBottom: '1px solid rgba(15,92,74,.08)' }}>
                 {editingId === document.id ? (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'minmax(160px,220px) minmax(220px,1fr)', gap: 12 }}>
+                  <div className="admin-form-grid" style={{ gap: 12 }}>
                     <div>
                       <label htmlFor={`edit-date-${document.id}`} style={fieldLabel}>ডকুমেন্টের তারিখ</label>
                       <input id={`edit-date-${document.id}`} className="filter-input" type="date" value={editDate} onChange={(event) => setEditDate(event.target.value)} />
@@ -188,16 +188,18 @@ export function BillingDocumentsAdmin() {
                     </div>
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', gap: 13, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div className="admin-card-row" style={{ display: 'flex', gap: 13, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', gap: 13, alignItems: 'center', flex: 1, minWidth: 0 }}>
                     <div aria-hidden="true" style={documentIcon}>{document.mimeType === 'application/pdf' ? 'PDF' : 'ছবি'}</div>
-                    <div style={{ flex: 1, minWidth: 190 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ color: C.ink, fontWeight: 800, overflowWrap: 'anywhere' }}>{document.name}</div>
                       <div style={{ marginTop: 3, color: C.muted, fontSize: 11.5 }}>
                         {formatDateBn(document.documentDate)} · {formatSize(document.sizeBytes)}{document.uploadedBy ? ` · ${document.uploadedBy}` : ''}
                       </div>
                       {document.note && <div style={{ marginTop: 7, color: C.ink2, fontSize: 12.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{document.note}</div>}
                     </div>
-                    <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                    </div>
+                    <div className="admin-card-row__actions" style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
                       <button type="button" onClick={() => void download(document)} style={rowBtn}>ডাউনলোড</button>
                       <button type="button" onClick={() => startEditing(document)} style={rowBtn}>তারিখ/নোট</button>
                       <button type="button" disabled={busy} onClick={() => void remove(document)} style={{ ...rowBtn, color: C.danger }}>মুছুন</button>

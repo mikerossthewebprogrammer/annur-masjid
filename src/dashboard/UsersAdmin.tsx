@@ -75,18 +75,20 @@ export function UsersAdmin({ currentUserId }: { currentUserId: number }) {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+      <div className="admin-page-head">
         <div style={{ fontFamily: F.ui, fontSize: 20, fontWeight: 700, color: C.green }}>{T.tabUsers}</div>
         {!showForm && (
-          <button onClick={() => setShowForm(true)} style={primaryBtn}>
-            + {T.addUser}
-          </button>
+          <div className="admin-action-group">
+            <button onClick={() => setShowForm(true)} style={primaryBtn}>
+              + {T.addUser}
+            </button>
+          </div>
         )}
       </div>
 
       {showForm && (
         <div style={{ ...card, padding: 18, marginBottom: 18 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12 }}>
+          <div className="admin-form-grid">
             <div>
               <label style={fieldLabel}>{T.username}</label>
               <input className="filter-input" value={username} autoCapitalize="none" onChange={(e) => setUsername(e.target.value)} />
@@ -120,8 +122,8 @@ export function UsersAdmin({ currentUserId }: { currentUserId: number }) {
           <div style={{ padding: 24, textAlign: 'center', color: C.muted }}>…</div>
         ) : (
           users.map((u) => (
-            <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: '1px solid rgba(15,92,74,.08)', flexWrap: 'wrap' }}>
-              <div style={{ flex: 1, minWidth: 120 }}>
+            <div className="admin-card-row" key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: '1px solid rgba(15,92,74,.08)', flexWrap: 'wrap' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 700, color: C.ink }}>
                   {u.username} {u.id === currentUserId && <span style={{ fontSize: 11, color: C.muted }}>(আপনি)</span>}
                 </div>
@@ -130,35 +132,37 @@ export function UsersAdmin({ currentUserId }: { currentUserId: number }) {
                 </div>
               </div>
 
-              <select
-                className="filter-select"
-                style={{ width: 'auto', padding: '6px 8px', fontSize: 12.5 }}
-                value={u.role}
-                onChange={(e) => changeRole(u, e.target.value as Role)}
-              >
-                <option value="editor">{T.roleEditor}</option>
-                <option value="admin">{T.roleAdmin}</option>
-              </select>
+              <div className="admin-card-row__actions" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                <select
+                  className="filter-select admin-input--compact"
+                  style={{ width: 'auto' }}
+                  value={u.role}
+                  onChange={(e) => changeRole(u, e.target.value as Role)}
+                >
+                  <option value="editor">{T.roleEditor}</option>
+                  <option value="admin">{T.roleAdmin}</option>
+                </select>
 
-              <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  padding: '4px 10px',
-                  borderRadius: 20,
-                  background: u.active ? 'rgba(15,92,74,.12)' : 'rgba(164,68,46,.12)',
-                  color: u.active ? C.green : C.danger,
-                }}
-              >
-                {u.active ? T.activeLabel : T.inactiveLabel}
-              </span>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: '4px 10px',
+                    borderRadius: 20,
+                    background: u.active ? 'rgba(15,92,74,.12)' : 'rgba(164,68,46,.12)',
+                    color: u.active ? C.green : C.danger,
+                  }}
+                >
+                  {u.active ? T.activeLabel : T.inactiveLabel}
+                </span>
 
-              <button onClick={() => resetPw(u)} style={rowBtn}>
-                {T.resetPassword}
-              </button>
-              <button onClick={() => toggleActive(u)} style={{ ...rowBtn, color: u.active ? C.danger : C.green }}>
-                {u.active ? T.deactivate : T.activate}
-              </button>
+                <button onClick={() => resetPw(u)} style={rowBtn}>
+                  {T.resetPassword}
+                </button>
+                <button onClick={() => toggleActive(u)} style={{ ...rowBtn, color: u.active ? C.danger : C.green }}>
+                  {u.active ? T.deactivate : T.activate}
+                </button>
+              </div>
             </div>
           ))
         )}

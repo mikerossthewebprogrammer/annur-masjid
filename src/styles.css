@@ -874,6 +874,91 @@ button { font-family: inherit; }
   }
 }
 
+/* ---------- Audit history ----------
+   The only real table in the dashboard. Above 700px it stays a table and
+   scrolls sideways if the viewport is narrower than its 720px minimum; below
+   that the minimum is dropped and each row restacks into labelled fields, so
+   the log reads without a sideways gesture. */
+.admin-audit-shell { overflow-x: auto; }
+
+.admin-audit-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.admin-audit-table__label { display: none; }
+
+@media (max-width: 699px) {
+  .admin-audit-shell { overflow-x: visible; }
+
+  .admin-audit-table {
+    min-width: 0;
+    display: block;
+  }
+
+  .admin-audit-table thead,
+  .admin-audit-table tbody,
+  .admin-audit-table tr,
+  .admin-audit-table td {
+    display: block;
+  }
+
+  /* The header stays in the DOM for assistive technology, which still reads it
+     through the declared roles, but the visible label per cell replaces it. */
+  .admin-audit-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .admin-audit-table tr { padding: 6px 0; }
+
+  .admin-audit-table td {
+    display: grid;
+    grid-template-columns: minmax(0, 92px) minmax(0, 1fr);
+    gap: 10px;
+    padding: 5px 13px;
+  }
+
+  .admin-audit-table__label {
+    display: block;
+    color: var(--muted, #8a8c7c);
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+}
+
+/* A prayer row is a 90 + 90 + 90 + 140px flex line — about 500px, so on a
+   phone it wrapped into a stack where the labels drifted from their fields.
+   Below 700px it becomes a card: name, then period and time side by side,
+   then the note. The desktop line is untouched. */
+@media (max-width: 699px) {
+  .admin-prayer-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end !important;
+    gap: 10px !important;
+  }
+
+  .admin-prayer-row > * {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+
+  .admin-prayer-row__name {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .admin-prayer-row__note { grid-column: 1 / -1; }
+}
+
 /* Denser control for inline positions such as a year selector beside a button.
    Below 700px the 44px floor above outranks this and the control grows back. */
 .admin-input--compact {

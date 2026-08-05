@@ -38,17 +38,18 @@ export function Dashboard() {
   useEffect(() => {
     const strip = tabsRef.current
     if (!strip) return
-    const sync = () => {
-      strip.toggleAttribute('data-overflowing', strip.scrollWidth > strip.clientWidth + 1)
-      const active = strip.querySelector<HTMLElement>('[data-active="true"]')
-      if (!active) return
+    // Measuring is cheap and belongs on resize; the scroll animation does not —
+    // as a resize handler it restarted on every tick of a window drag.
+    const measure = () => strip.toggleAttribute('data-overflowing', strip.scrollWidth > strip.clientWidth + 1)
+    measure()
+    const active = strip.querySelector<HTMLElement>('[data-active="true"]')
+    if (active) {
       // Scroll the strip itself rather than calling scrollIntoView, which would
       // also move the page and fight the sticky bar.
       strip.scrollTo({ left: Math.max(0, active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2), behavior: 'smooth' })
     }
-    sync()
-    window.addEventListener('resize', sync)
-    return () => window.removeEventListener('resize', sync)
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
   }, [tab, tabs.length])
 
   return (

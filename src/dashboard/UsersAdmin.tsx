@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { C, F } from '../theme'
 import { T, formatDateBn } from '../i18n'
 import { api, ApiError, type User, type Role } from '../api'
@@ -18,6 +18,11 @@ export function UsersAdmin({ currentUserId }: { currentUserId: number }) {
   const [pwError, setPwError] = useState('')
   const [pwMsg, setPwMsg] = useState('')
   const [pwBusy, setPwBusy] = useState(false)
+  // Held so a pending auto-close cannot shut a dialog the admin has since
+  // reopened for a different user, or fire after this screen unmounts.
+  const pwCloseTimer = useRef<number | null>(null)
+
+  useEffect(() => () => { if (pwCloseTimer.current) window.clearTimeout(pwCloseTimer.current) }, [])
 
   async function load() {
     setLoading(true)
@@ -75,6 +80,7 @@ export function UsersAdmin({ currentUserId }: { currentUserId: number }) {
   }
 
   function closeResetPw() {
+    if (pwCloseTimer.current) { window.clearTimeout(pwCloseTimer.current); pwCloseTimer.current = null }
     setPwTarget(null)
     // Never leave a password sitting in component state after the dialog closes.
     setNewPw('')
@@ -90,7 +96,7 @@ export function UsersAdmin({ currentUserId }: { currentUserId: number }) {
       await api.updateUser(pwTarget.id, { password: newPw })
       setNewPw('')
       setPwMsg(T.saved)
-      setTimeout(closeResetPw, 1000)
+      pwCloseTimer.current = window.setTimeout(closeResetPw, 1000)
     } catch (err) {
       setPwError(err instanceof ApiError ? err.message : 'পরিবর্তন ব্যর্থ')
     } finally {

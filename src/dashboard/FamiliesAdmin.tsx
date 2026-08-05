@@ -455,9 +455,14 @@ function ContributionSection({ family, year, setYear, canVoid, onRefresh, onErro
     window.addEventListener('afterprint', clear)
     // Give the print section a frame to paint before the dialog opens.
     const frame = window.requestAnimationFrame(() => window.print())
+    // afterprint does not fire everywhere, and a receipt left mounted would be
+    // what a later manual print picked up instead of the screen. Clearing on a
+    // delay bounds that without unmounting while the sheet is still rendering.
+    const fallback = window.setTimeout(clear, 60000)
     return () => {
       window.removeEventListener('afterprint', clear)
       window.cancelAnimationFrame(frame)
+      window.clearTimeout(fallback)
     }
   }, [receipt])
 

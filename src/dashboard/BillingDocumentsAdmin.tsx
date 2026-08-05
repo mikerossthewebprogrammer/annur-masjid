@@ -190,14 +190,14 @@ export function BillingDocumentsAdmin() {
                 ) : (
                   <div className="admin-card-row" style={{ display: 'flex', gap: 13, alignItems: 'center', flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', gap: 13, alignItems: 'center', flex: 1, minWidth: 0 }}>
-                    <div aria-hidden="true" style={documentIcon}>{document.mimeType === 'application/pdf' ? 'PDF' : 'ছবি'}</div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ color: C.ink, fontWeight: 800, overflowWrap: 'anywhere' }}>{document.name}</div>
-                      <div style={{ marginTop: 3, color: C.muted, fontSize: 11.5 }}>
-                        {formatDateBn(document.documentDate)} · {formatSize(document.sizeBytes)}{document.uploadedBy ? ` · ${document.uploadedBy}` : ''}
+                      <div aria-hidden="true" style={documentIcon}>{document.mimeType === 'application/pdf' ? 'PDF' : 'ছবি'}</div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ color: C.ink, fontWeight: 800, overflowWrap: 'anywhere' }}>{document.name}</div>
+                        <div style={{ marginTop: 3, color: C.muted, fontSize: 11.5 }}>
+                          {formatDateBn(document.documentDate)} · {formatSize(document.sizeBytes)}{document.uploadedBy ? ` · ${document.uploadedBy}` : ''}
+                        </div>
+                        {document.note && <div style={{ marginTop: 7, color: C.ink2, fontSize: 12.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{document.note}</div>}
                       </div>
-                      {document.note && <div style={{ marginTop: 7, color: C.ink2, fontSize: 12.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{document.note}</div>}
-                    </div>
                     </div>
                     <div className="admin-card-row__actions" style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
                       <button type="button" onClick={() => void download(document)} style={rowBtn}>ডাউনলোড</button>

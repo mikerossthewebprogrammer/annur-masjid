@@ -880,12 +880,18 @@ button { font-family: inherit; }
 .admin-receipt { display: none; }
 
 @media print {
-  /* visibility rather than display, so hiding the app does not collapse the
-     receipt's own ancestors. */
-  body * { visibility: hidden; }
+  /* Scoped to a page that actually carries a receipt. Unscoped this hid every
+     printed page in the app — including the public site, which loads the same
+     stylesheet — so printing anything but a receipt produced a blank sheet.
+     Where :has() is unsupported the rule drops and printing behaves as it did
+     before receipts moved in-page, which is the right way to fail.
 
-  .admin-receipt,
-  .admin-receipt * { visibility: visible; }
+     visibility rather than display, so hiding the app does not collapse the
+     receipt's own ancestors. */
+  body:has(.admin-receipt) * { visibility: hidden; }
+
+  body:has(.admin-receipt) .admin-receipt,
+  body:has(.admin-receipt) .admin-receipt * { visibility: visible; }
 
   .admin-receipt {
     display: block;
@@ -1071,8 +1077,6 @@ button { font-family: inherit; }
      only its button is clickable — so size the button itself. */
   .admin-root input[type='file'] {
     min-height: 44px !important;
-    display: flex;
-    align-items: center;
   }
 
   .admin-root input[type='file']::file-selector-button {

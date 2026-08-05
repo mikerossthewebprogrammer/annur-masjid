@@ -874,6 +874,43 @@ button { font-family: inherit; }
   }
 }
 
+/* Denser control for inline positions such as a year selector beside a button.
+   Below 700px the 44px floor above outranks this and the control grows back. */
+.admin-input--compact {
+  min-height: 34px;
+  padding: 5px 8px;
+}
+
+/* Household facts under the detail header: a wrapping flex row leaves ragged
+   gaps at phone widths, so pair them up instead. */
+.admin-info-strip {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 699px) {
+  .admin-info-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  /* With several months selected the running total and save button fall below
+     the fold on a phone, so the figure being committed is off-screen at the
+     moment of committing it. Pin them to the bottom of the panel. */
+  .admin-payment-total {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: 12px -13px -13px;
+    padding: 10px 13px calc(10px + env(safe-area-inset-bottom));
+    background: #eef3f0;
+    border-top: 1px solid rgba(15, 92, 74, 0.12);
+    border-radius: 0 0 10px 10px;
+  }
+}
+
 /* From/to date pair. Two date inputs at a 16px font need roughly 150px each,
    which stops fitting side by side on the narrowest phones. Shared with the
    public Accounts screen via TxnFilters, where the same limit applies. */

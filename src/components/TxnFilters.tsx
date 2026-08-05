@@ -153,7 +153,7 @@ export function TxnFilters({
       )}
 
       {value.rangeMode === 'custom' && (
-        <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
+        <div className="admin-date-range" style={{ marginBottom: 12 }}>
           <div style={{ flex: 1 }}>
             <span style={fieldLabel}>{T.fromDate}</span>
             <input className="filter-input" type="date" value={value.from} onChange={(e) => onChange({ from: e.target.value })} />

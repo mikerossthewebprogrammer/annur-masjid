@@ -857,6 +857,35 @@ button { font-family: inherit; }
 
 .admin-form-grid__wide { grid-column: 1 / -1; }
 
+/* KPI cards. Two per row on a phone: auto-fit at minmax(165px) needs 341px for
+   two columns and a 360px screen only offers about 336px, so it would drop to
+   one card per row and turn the overview into a very long scroll. Above 700px
+   this is exactly the previous auto-fit behaviour. */
+.admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 700px) {
+  .admin-kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+    gap: 11px;
+  }
+}
+
+/* From/to date pair. Two date inputs at a 16px font need roughly 150px each,
+   which stops fitting side by side on the narrowest phones. Shared with the
+   public Accounts screen via TxnFilters, where the same limit applies. */
+.admin-date-range {
+  display: flex;
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .admin-date-range { flex-direction: column; }
+}
+
 /* Page-level actions: full-width and stacked on a phone, inline above 700px. */
 .admin-action-group {
   display: flex;

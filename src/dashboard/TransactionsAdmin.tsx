@@ -131,9 +131,9 @@ export function TransactionsAdmin() {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+      <div className="admin-page-head">
         <div style={{ fontFamily: F.ui, fontSize: 20, fontWeight: 700, color: C.green }}>{T.tabTransactions}</div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div className="admin-action-group">
           <button onClick={exportCsv} style={subtleBtn} disabled={filtered.length === 0}>
             CSV ডাউনলোড
           </button>
@@ -151,7 +151,7 @@ export function TransactionsAdmin() {
             {editingId ? T.editTransaction : T.addTransaction}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12 }}>
+          <div className="admin-form-grid">
             <div>
               <label style={fieldLabel}>{T.fieldDate}</label>
               <input className="filter-input" type="date" value={draft.date} onChange={(e) => patch({ date: e.target.value })} />
@@ -251,44 +251,50 @@ export function TransactionsAdmin() {
             const fg = t.type === 'in' ? C.green : C.danger
             const familyContribution = isFamilyContributionTxn(t)
             return (
-              <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderBottom: '1px solid rgba(15,92,74,.08)' }}>
-                <span
-                  style={{
-                    flex: 'none',
-                    width: 30,
-                    height: 30,
-                    borderRadius: 8,
-                    background: t.type === 'in' ? 'rgba(15,92,74,.12)' : 'rgba(164,68,46,.12)',
-                    color: fg,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 800,
-                  }}
-                >
-                  {t.type === 'in' ? '+' : '−'}
-                </span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 700, color: C.ink }}>{t.desc}</div>
-                  <div style={{ fontSize: 11, color: C.muted2 }}>
-                    {formatDateBn(t.date)} · {t.by} · {t.category}
-                    {familyContribution ? ' · পরিবার-সংযুক্ত' : ''}
-                    {t.visibility === 'private' ? ' · ব্যক্তিগত' : ''}
+              <div className="admin-card-row" key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderBottom: '1px solid rgba(15,92,74,.08)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+                  <span
+                    style={{
+                      flex: 'none',
+                      width: 30,
+                      height: 30,
+                      borderRadius: 8,
+                      background: t.type === 'in' ? 'rgba(15,92,74,.12)' : 'rgba(164,68,46,.12)',
+                      color: fg,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {t.type === 'in' ? '+' : '−'}
+                  </span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, color: C.ink }}>{t.desc}</div>
+                    <div style={{ fontSize: 11, color: C.muted2 }}>
+                      {formatDateBn(t.date)} · {t.by} · {t.category}
+                      {familyContribution ? ' · পরিবার-সংযুক্ত' : ''}
+                      {t.visibility === 'private' ? ' · ব্যক্তিগত' : ''}
+                    </div>
                   </div>
                 </div>
-                <div style={{ fontWeight: 800, fontSize: 13.5, color: fg, whiteSpace: 'nowrap' }}>
-                  {formatTk(t.amount, { signed: true, sign: t.type })}
+                {/* Amount and actions travel together so they land on one line
+                    when the row stacks on a phone. */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <div style={{ fontWeight: 800, fontSize: 13.5, color: fg, whiteSpace: 'nowrap', flex: 1 }}>
+                    {formatTk(t.amount, { signed: true, sign: t.type })}
+                  </div>
+                  {!familyContribution && (
+                    <button onClick={() => openEdit(t)} style={rowBtn}>
+                      {T.edit}
+                    </button>
+                  )}
+                  {user?.role === 'admin' && !familyContribution && (
+                    <button onClick={() => remove(t.id)} style={{ ...rowBtn, color: C.danger }}>
+                      বাতিল
+                    </button>
+                  )}
                 </div>
-                {!familyContribution && (
-                  <button onClick={() => openEdit(t)} style={rowBtn}>
-                    {T.edit}
-                  </button>
-                )}
-                {user?.role === 'admin' && !familyContribution && (
-                  <button onClick={() => remove(t.id)} style={{ ...rowBtn, color: C.danger }}>
-                    বাতিল
-                  </button>
-                )}
               </div>
             )
           })

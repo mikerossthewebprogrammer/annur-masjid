@@ -440,7 +440,26 @@ function ContributionSection({ family, year, setYear, canVoid, onRefresh, onErro
   const [reminderPeriod, setReminderPeriod] = useState('')
   const [reminderNote, setReminderNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const [receipt, setReceipt] = useState<ContributionPayment | null>(null)
+  const [voidTarget, setVoidTarget] = useState<ContributionPayment | null>(null)
+  const [voidReason, setVoidReason] = useState('')
   const total = selected.reduce((sum, key) => sum + (Number(allocations[key]) || 0), 0)
+
+  // The receipt is rendered into this document and printed, rather than written
+  // into a popup window. A popup carries no viewport meta tag, so a phone lays
+  // it out at the ~980px default and shows it zoomed out, and mobile browsers
+  // ignore the window size and replace the dashboard with a full tab.
+  useEffect(() => {
+    if (!receipt) return
+    const clear = () => setReceipt(null)
+    window.addEventListener('afterprint', clear)
+    // Give the print section a frame to paint before the dialog opens.
+    const frame = window.requestAnimationFrame(() => window.print())
+    return () => {
+      window.removeEventListener('afterprint', clear)
+      window.cancelAnimationFrame(frame)
+    }
+  }, [receipt])
 
   function togglePeriod(key: string, outstanding: number) {
     setSelected((current) => current.includes(key) ? current.filter((value) => value !== key) : [...current, key])
@@ -458,10 +477,15 @@ function ContributionSection({ family, year, setYear, canVoid, onRefresh, onErro
       setShowPayment(false); setSelected([]); setAllocations({}); setPayment(emptyPayment()); await onRefresh()
     } catch (err) { onError(messageOf(err, 'পেমেন্ট রেকর্ড করা যায়নি।')) } finally { setBusy(false) }
   }
-  async function voidPayment(item: ContributionPayment) {
-    const reason = prompt('পেমেন্ট বাতিল করার কারণ লিখুন:')?.trim()
-    if (!reason) return
-    try { await api.voidFamilyPayment(item.id, reason); await onRefresh() } catch (err) { onError(messageOf(err, 'পেমেন্ট বাতিল করা যায়নি।')) }
+  async function confirmVoid() {
+    const reason = voidReason.trim()
+    if (!voidTarget || !reason) return
+    setBusy(true)
+    try {
+      await api.voidFamilyPayment(voidTarget.id, reason)
+      setVoidTarget(null); setVoidReason('')
+      await onRefresh()
+    } catch (err) { onError(messageOf(err, 'পেমেন্ট বাতিল করা যায়নি।')) } finally { setBusy(false) }
   }
   async function logReminder() {
     if (!reminderPeriod || !reminderNote.trim()) return onError('সময়কাল এবং স্মরণের নোট দিন।')
@@ -511,8 +535,8 @@ function ContributionSection({ family, year, setYear, canVoid, onRefresh, onErro
             <div style={{ flex: 1, minWidth: 0 }}><strong>{formatTk(item.amount)}</strong> · {methodLabel(item.method)}<div style={{ color: C.muted, fontSize: 10.5 }}>{formatSafeDate(item.date)} · {item.allocations.map((a) => `${a.periodKey}: ${formatTk(a.amount)}`).join(', ') || 'বরাদ্দ নেই'}{item.reference ? ` · ${item.reference}` : ''}</div>{item.voided && <div style={{ color: C.danger, fontSize: 10.5 }}>বাতিল: {item.voidReason}</div>}</div>
             {!item.voided && (
               <div className="admin-card-row__actions" style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                <button type="button" onClick={() => printReceipt(family, item)} style={compactButton}>রসিদ</button>
-                {canVoid && <button type="button" onClick={() => voidPayment(item)} style={dangerButton}>বাতিল করুন</button>}
+                <button type="button" onClick={() => setReceipt(item)} style={compactButton}>রসিদ</button>
+                {canVoid && <button type="button" onClick={() => { setVoidTarget(item); setVoidReason('') }} style={dangerButton}>বাতিল করুন</button>}
               </div>
             )}
           </div>
@@ -528,7 +552,62 @@ function ContributionSection({ family, year, setYear, canVoid, onRefresh, onErro
         </div>
         {(family.reminders || []).map((item) => <div key={item.id} style={listRow}><div><strong>{item.periodKey}</strong> · {item.note}<div style={{ color: C.muted, fontSize: 10.5 }}>{formatSafeDate(item.createdAt)}{item.actor ? ` · ${item.actor}` : ''}</div></div></div>)}
       </section>
+
+      {voidTarget && (
+        <div className="admin-modal" style={{ zIndex: 90, background: 'rgba(10,64,52,.55)' }} role="dialog" aria-modal="true" aria-labelledby="void-title">
+          <div className="admin-modal__card" style={{ maxWidth: 380, background: C.cream, borderRadius: 16, border: `1px solid ${C.gold}`, padding: 22 }}>
+            <div id="void-title" style={{ fontFamily: F.ui, fontWeight: 700, fontSize: 17, color: C.green, marginBottom: 4 }}>পেমেন্ট বাতিল করুন</div>
+            <div style={{ color: C.muted, fontSize: 12, marginBottom: 14 }}>{formatTk(voidTarget.amount)} · {formatSafeDate(voidTarget.date)}</div>
+
+            <label htmlFor="void-reason" style={fieldLabel}>পেমেন্ট বাতিল করার কারণ লিখুন</label>
+            <textarea id="void-reason" className="filter-input" rows={3} value={voidReason} onChange={(event) => setVoidReason(event.target.value)} style={{ resize: 'vertical' }} autoFocus />
+
+            <div className="admin-action-group" style={{ marginTop: 16 }}>
+              <button type="button" disabled={busy || !voidReason.trim()} onClick={confirmVoid} style={{ ...dangerButton, opacity: busy || !voidReason.trim() ? 0.6 : 1 }}>
+                {busy ? 'বাতিল হচ্ছে…' : 'বাতিল করুন'}
+              </button>
+              <button type="button" onClick={() => { setVoidTarget(null); setVoidReason('') }} style={subtleBtn}>ফিরে যান</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {receipt && <Receipt family={family} payment={receipt} />}
     </>
+  )
+}
+
+// Printed, never shown on screen — .admin-receipt is display:none outside an
+// @media print context. Rendered as JSX so React escapes the household name,
+// note and reference; the old string-built popup needed a manual escapeHtml.
+function Receipt({ family, payment }: { family: FamilyDetail; payment: ContributionPayment }) {
+  return (
+    <section className="admin-receipt" aria-hidden="true">
+      <h1>সোনারগাঁও সরকারবাড়ী জামে মসজিদ</h1>
+      <div className="admin-receipt__meta">পারিবারিক চাঁদার রসিদ · #{payment.id}</div>
+      <p>
+        <strong>পরিবার:</strong> {family.name} ({family.code})<br />
+        <strong>তারিখ:</strong> {formatSafeDate(payment.date)}<br />
+        <strong>পদ্ধতি:</strong> {methodLabel(payment.method)}
+        {payment.reference ? <><br /><strong>রেফারেন্স:</strong> {payment.reference}</> : null}
+      </p>
+      <table>
+        <thead>
+          <tr><th>সময়কাল</th><th style={{ textAlign: 'right' }}>পরিমাণ</th></tr>
+        </thead>
+        <tbody>
+          {payment.allocations.map((item) => (
+            <tr key={item.periodKey}>
+              <td>{item.periodKey}</td>
+              <td style={{ textAlign: 'right' }}>{formatTk(item.amount)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="admin-receipt__total">মোট: {formatTk(payment.amount)}</div>
+      {payment.note && <p><strong>নোট:</strong> {payment.note}</p>}
+      <div className="admin-receipt__footer">আদায়কারীর স্বাক্ষর</div>
+    </section>
   )
 }
 
@@ -550,19 +629,6 @@ function methodLabel(method: string) {
 
 function messageOf(error: unknown, fallback: string) {
   return error instanceof ApiError || error instanceof Error ? error.message : fallback
-}
-
-function escapeHtml(value: unknown) {
-  return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] || char)
-}
-
-function printReceipt(family: FamilyDetail, payment: ContributionPayment) {
-  const popup = window.open('', '_blank', 'width=720,height=780')
-  if (!popup) return alert('রসিদ খুলতে ব্রাউজারের পপ-আপ অনুমতি দিন।')
-  const allocations = payment.allocations.map((item) => `<tr><td>${escapeHtml(item.periodKey)}</td><td style="text-align:right">${escapeHtml(formatTk(item.amount))}</td></tr>`).join('')
-  popup.document.write(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>রসিদ ${escapeHtml(payment.id)}</title><style>body{font-family:system-ui,sans-serif;color:#26271f;margin:40px}h1{color:#0f5c4a;margin-bottom:4px}.meta{color:#666;font-size:13px}table{width:100%;border-collapse:collapse;margin:25px 0}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}.total{font-size:20px;font-weight:800;text-align:right}.footer{margin-top:60px;border-top:1px solid #aaa;padding-top:10px}@media print{button{display:none}}</style></head><body><h1>সোনারগাঁও সরকারবাড়ী জামে মসজিদ</h1><div class="meta">পারিবারিক চাঁদার রসিদ · #${escapeHtml(payment.id)}</div><p><strong>পরিবার:</strong> ${escapeHtml(family.name)} (${escapeHtml(family.code)})<br><strong>তারিখ:</strong> ${escapeHtml(formatSafeDate(payment.date))}<br><strong>পদ্ধতি:</strong> ${escapeHtml(methodLabel(payment.method))}${payment.reference ? `<br><strong>রেফারেন্স:</strong> ${escapeHtml(payment.reference)}` : ''}</p><table><thead><tr><th>সময়কাল</th><th style="text-align:right">পরিমাণ</th></tr></thead><tbody>${allocations}</tbody></table><div class="total">মোট: ${escapeHtml(formatTk(payment.amount))}</div>${payment.note ? `<p><strong>নোট:</strong> ${escapeHtml(payment.note)}</p>` : ''}<div class="footer">আদায়কারীর স্বাক্ষর</div><button onclick="window.print()">প্রিন্ট করুন</button></body></html>`)
-  popup.document.close()
-  popup.focus()
 }
 
 const listRow: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 9, padding: '10px 2px', borderBottom: '1px solid rgba(15,92,74,.08)', flexWrap: 'wrap', fontSize: 12.5 }

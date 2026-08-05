@@ -13,6 +13,11 @@ export function UsersAdmin({ currentUserId }: { currentUserId: number }) {
   const [role, setRole] = useState<Role>('editor')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [pwTarget, setPwTarget] = useState<User | null>(null)
+  const [newPw, setNewPw] = useState('')
+  const [pwError, setPwError] = useState('')
+  const [pwMsg, setPwMsg] = useState('')
+  const [pwBusy, setPwBusy] = useState(false)
 
   async function load() {
     setLoading(true)
@@ -62,14 +67,34 @@ export function UsersAdmin({ currentUserId }: { currentUserId: number }) {
     }
   }
 
-  async function resetPw(u: User) {
-    const pw = prompt(`${u.username} — ${T.newPassword} (কমপক্ষে ৬ অক্ষর):`)
-    if (!pw) return
+  function openResetPw(u: User) {
+    setPwTarget(u)
+    setNewPw('')
+    setPwError('')
+    setPwMsg('')
+  }
+
+  function closeResetPw() {
+    setPwTarget(null)
+    // Never leave a password sitting in component state after the dialog closes.
+    setNewPw('')
+    setPwError('')
+    setPwMsg('')
+  }
+
+  async function submitResetPw() {
+    if (!pwTarget || !newPw) return
+    setPwBusy(true)
+    setPwError('')
     try {
-      await api.updateUser(u.id, { password: pw })
-      alert(T.saved)
+      await api.updateUser(pwTarget.id, { password: newPw })
+      setNewPw('')
+      setPwMsg(T.saved)
+      setTimeout(closeResetPw, 1000)
     } catch (err) {
-      alert(err instanceof ApiError ? err.message : 'পরিবর্তন ব্যর্থ')
+      setPwError(err instanceof ApiError ? err.message : 'পরিবর্তন ব্যর্থ')
+    } finally {
+      setPwBusy(false)
     }
   }
 
@@ -156,7 +181,7 @@ export function UsersAdmin({ currentUserId }: { currentUserId: number }) {
                   {u.active ? T.activeLabel : T.inactiveLabel}
                 </span>
 
-                <button onClick={() => resetPw(u)} style={rowBtn}>
+                <button onClick={() => openResetPw(u)} style={rowBtn}>
                   {T.resetPassword}
                 </button>
                 <button onClick={() => toggleActive(u)} style={{ ...rowBtn, color: u.active ? C.danger : C.green }}>
@@ -167,6 +192,39 @@ export function UsersAdmin({ currentUserId }: { currentUserId: number }) {
           ))
         )}
       </div>
+
+      {pwTarget && (
+        <div className="admin-modal" style={{ zIndex: 90, background: 'rgba(10,64,52,.55)' }} role="dialog" aria-modal="true" aria-labelledby="reset-pw-title">
+          <div className="admin-modal__card" style={{ maxWidth: 360, background: C.cream, borderRadius: 16, border: `1px solid ${C.gold}`, padding: 22 }}>
+            <div id="reset-pw-title" style={{ fontFamily: F.ui, fontWeight: 700, fontSize: 17, color: C.green, marginBottom: 4 }}>
+              {T.resetPassword}
+            </div>
+            <div style={{ color: C.muted, fontSize: 12, marginBottom: 14 }}>{pwTarget.username}</div>
+
+            <label htmlFor="reset-pw-field" style={fieldLabel}>{T.newPassword}</label>
+            <input
+              id="reset-pw-field"
+              className="filter-input"
+              type="password"
+              autoComplete="new-password"
+              value={newPw}
+              onChange={(e) => setNewPw(e.target.value)}
+              autoFocus
+            />
+            <div style={{ marginTop: 5, color: C.muted2, fontSize: 10.5 }}>কমপক্ষে ৬ অক্ষর</div>
+
+            {pwError && <div style={{ background: 'rgba(164,68,46,.1)', color: C.danger, borderRadius: 9, padding: '9px 12px', fontSize: 12.5, marginTop: 12 }}>{pwError}</div>}
+            {pwMsg && <div style={{ color: C.green, fontSize: 13, fontWeight: 700, marginTop: 12 }}>{pwMsg}</div>}
+
+            <div className="admin-action-group" style={{ marginTop: 16 }}>
+              <button onClick={submitResetPw} disabled={pwBusy || !newPw} style={{ ...primaryBtn, opacity: pwBusy || !newPw ? 0.6 : 1 }}>
+                {pwBusy ? T.saving : T.save}
+              </button>
+              <button onClick={closeResetPw} style={subtleBtn}>{T.cancel}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

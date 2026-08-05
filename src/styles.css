@@ -874,6 +874,68 @@ button { font-family: inherit; }
   }
 }
 
+/* ---------- Contribution receipt ----------
+   Rendered into this document and printed, rather than written into a popup.
+   Never visible on screen. */
+.admin-receipt { display: none; }
+
+@media print {
+  /* visibility rather than display, so hiding the app does not collapse the
+     receipt's own ancestors. */
+  body * { visibility: hidden; }
+
+  .admin-receipt,
+  .admin-receipt * { visibility: visible; }
+
+  .admin-receipt {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    color: #26271f;
+    background: #fff;
+    font-family: 'SolaimanLipi', 'Hind Siliguri', system-ui, sans-serif;
+  }
+
+  .admin-receipt h1 {
+    color: #0f5c4a;
+    margin: 0 0 4px;
+    font-size: 22px;
+  }
+
+  .admin-receipt__meta { color: #666; font-size: 13px; }
+
+  .admin-receipt table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 25px 0;
+  }
+
+  .admin-receipt td,
+  .admin-receipt th {
+    padding: 10px;
+    border-bottom: 1px solid #ddd;
+    text-align: left;
+  }
+
+  .admin-receipt__total {
+    font-size: 20px;
+    font-weight: 800;
+    text-align: right;
+  }
+
+  .admin-receipt__footer {
+    margin-top: 60px;
+    border-top: 1px solid #aaa;
+    padding-top: 10px;
+  }
+
+  @page { margin: 18mm; }
+}
+
 /* ---------- Audit history ----------
    The only real table in the dashboard. Above 700px it stays a table and
    scrolls sideways if the viewport is narrower than its 720px minimum; below

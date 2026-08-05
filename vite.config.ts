@@ -2,6 +2,11 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Dev-only proxy target for the API server (server/, `npm run dev` there).
+// It defaults to PORT 3001 but is run on 3002 locally because 3001 is taken;
+// see .claude/launch.json. Change this line if you run the API elsewhere.
+const apiProxyTarget = 'http://localhost:3002'
+
 export default defineConfig({
   plugins: [
     react(),
@@ -77,7 +82,7 @@ export default defineConfig({
   ],
   server: {
     proxy: {
-      '/api': 'http://localhost:3001',
+      '/api': apiProxyTarget,
     },
   },
 })

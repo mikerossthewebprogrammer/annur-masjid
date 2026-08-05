@@ -94,10 +94,12 @@ a received payment creates a linked income entry in the cash ledger; generating 
 due does not count as cash income. This keeps expected contributions separate from money
 actually received.
 
-Family names, member details, payment allocations, receipts, and reminder notes are private
-dashboard data. The public ledger omits those identities, while public finance totals still
-include every non-voided cash transaction. Reminder logging is an internal record only—it
-does not send SMS or email.
+Member details, payment allocations, receipts, and reminder notes are private dashboard data.
+Family চাঁদা itself is public: each received payment appears in the public ledger next to
+general donations, filterable via the পারিবারিক চাঁদা / অন্যান্য লেনদেন chips, and the public
+roster already publishes every household's name and paid total. Public finance totals include
+every non-voided cash transaction, so the listed rows add up to the balance shown above them.
+Reminder logging is an internal record only—it does not send SMS or email.
 
 Admins can export CSV reports, print payment receipts, create a step-up-protected portable
 pseudonymized JSON export, and use the audit view to see who changed protected records. The

@@ -172,7 +172,10 @@ test('records a partial family payment exactly once, preserves its plan, and voi
     assert.equal(paymentResponse.status, 201)
     const payment = (await paymentResponse.json()).payment
     const ledger = database.prepare('SELECT * FROM transactions WHERE payment_id=?').get(payment.id)
-    assert.equal(ledger.visibility, 'private')
+    // Public since the roster publishes each household's paid total anyway, and
+    // the Accounts totals have always counted this row. Marking it private made
+    // the public ledger list disagree with the balance shown above it.
+    assert.equal(ledger.visibility, 'public')
     assert.equal(ledger.amount, 40)
 
     const retryResponse = await request(`/api/families/${family.id}/payments`, {
@@ -538,6 +541,45 @@ test('charges one family fee regardless of member count and separates its cash t
     assert.equal(familyTransactions[0].familyId, family.id)
     assert.equal(familyTransactions[0].category, 'পারিবারিক চাঁদা')
     assert.equal(familyTransactions[0].amount, 40)
+  })
+})
+
+test('the public ledger adds up to the published finance total, family চাঁদা included', async () => {
+  await withServer(async ({ baseUrl, request }) => {
+    const family = (await (await request('/api/families', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Reconcile Family', frequency: 'monthly', amount: 40, dueDay: 10, startDate: '2026-07-01' }),
+    })).json()).family
+
+    await request(`/api/families/${family.id}/payments`, {
+      method: 'POST',
+      body: JSON.stringify({
+        requestId: 'reconcile-payment-1',
+        date: '2026-07-15',
+        amount: 40,
+        allocations: [{ periodKey: '2026-07', amount: 40 }],
+      }),
+    })
+    await request('/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({
+        date: '2026-07-16', type: 'in', category: 'সাধারণ অনুদান', desc: 'Donation', by: 'Donor', amount: 100,
+      }),
+    })
+
+    // Both surfaces are unauthenticated — exactly what a visitor sees.
+    const { transactions } = await (await fetch(`${baseUrl}/api/transactions`)).json()
+    const summary = await (await fetch(`${baseUrl}/api/finance-summary`)).json()
+
+    const listedIncome = transactions.filter((t) => t.type === 'in').reduce((sum, t) => sum + t.amount, 0)
+    assert.equal(listedIncome, 140, 'public list must include the 40 চাঁদা alongside the 100 donation')
+    assert.equal(summary.totalIncome, listedIncome, 'hero total must equal the sum of the listed rows')
+
+    // sourceType must reach the public payload or the screen's চাঁদা filter chip
+    // silently matches nothing.
+    const chanda = transactions.filter((t) => t.sourceType === 'family_contribution')
+    assert.equal(chanda.length, 1)
+    assert.equal(chanda[0].amount, 40)
   })
 })
 

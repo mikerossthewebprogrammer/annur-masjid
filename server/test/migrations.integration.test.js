@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import Database from 'better-sqlite3'
 
 import { createDatabase } from '../db.js'
+import { CURRENT_SCHEMA_VERSION } from '../database/migrate.js'
 
 test('migrates a legacy database without losing users, transactions, or settings', () => {
   const directory = mkdtempSync(join(tmpdir(), 'masjid-migration-'))
@@ -30,7 +31,7 @@ test('migrates a legacy database without losing users, transactions, or settings
     assert.equal(migrated.prepare("SELECT amount FROM transactions WHERE id='legacy-1'").get().amount, 500)
     assert.equal(migrated.prepare("SELECT value FROM settings WHERE key='custom'").get().value, 'preserve-me')
     assert.equal(migrated.prepare("SELECT visibility FROM transactions WHERE id='legacy-1'").get().visibility, 'public')
-    assert.equal(migrated.prepare('SELECT MAX(version) AS version FROM schema_migrations').get().version, 9)
+    assert.equal(migrated.prepare('SELECT MAX(version) AS version FROM schema_migrations').get().version, CURRENT_SCHEMA_VERSION)
     assert.ok(migrated.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='login_rate_limits'").get())
     assert.ok(migrated.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sessions'").get())
     assert.ok(migrated.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mfa_factors'").get())

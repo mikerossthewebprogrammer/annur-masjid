@@ -27,10 +27,11 @@ export function ChangePassword({ onClose }: { onClose: () => void }) {
 
   return (
     <div
+      className="admin-modal"
       onClick={onClose}
-      style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(10,64,52,.55)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+      style={{ zIndex: 80, background: 'rgba(10,64,52,.55)', backdropFilter: 'blur(2px)' }}
     >
-      <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 360, background: C.cream, borderRadius: 16, border: `1px solid ${C.gold}`, padding: 22 }}>
+      <div className="admin-modal__card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 360, background: C.cream, borderRadius: 16, border: `1px solid ${C.gold}`, padding: 22 }}>
         <div style={{ fontFamily: F.ui, fontWeight: 700, fontSize: 17, color: C.green, marginBottom: 16 }}>{T.changePassword}</div>
 
         <label style={fieldLabel}>{T.currentPassword}</label>

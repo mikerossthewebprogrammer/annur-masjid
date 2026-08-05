@@ -26,8 +26,8 @@ export function StepUpDialog() {
   }
 
   if (!open) return null
-  return <div style={overlay} role="dialog" aria-modal="true" aria-labelledby="step-up-title">
-    <form onSubmit={submit} style={card}>
+  return <div className="admin-modal" style={overlay} role="dialog" aria-modal="true" aria-labelledby="step-up-title">
+    <form className="admin-modal__card" onSubmit={submit} style={card}>
       <h2 id="step-up-title" style={{ fontFamily: F.ui, color: C.green, fontSize: 19 }}>নিরাপত্তার জন্য আবার যাচাই করুন</h2>
       <p style={{ color: C.muted, fontSize: 13 }}>এই সংবেদনশীল কাজটি আবার চেষ্টা করার আগে password ও MFA code দিন।</p>
       <input className="filter-input" type="password" placeholder="Password" value={password} onChange={(event) => setPassword(event.target.value)} autoFocus style={{ marginBottom: 10 }} />
@@ -40,7 +40,9 @@ export function StepUpDialog() {
   </div>
 }
 
-const overlay: React.CSSProperties = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,.55)', display: 'grid', placeItems: 'center', padding: 20, zIndex: 1000 }
-const card: React.CSSProperties = { width: '100%', maxWidth: 390, background: C.cream, border: `1px solid ${C.gold}`, borderRadius: 16, padding: 24, boxShadow: '0 20px 50px rgba(0,0,0,.4)' }
+// Layout (position, flex, padding, scrolling) comes from .admin-modal /
+// .admin-modal__card so it can vary by width; only the look stays inline.
+const overlay: React.CSSProperties = { background: 'rgba(0,0,0,.55)', zIndex: 1000 }
+const card: React.CSSProperties = { maxWidth: 390, background: C.cream, border: `1px solid ${C.gold}`, borderRadius: 16, padding: 24, boxShadow: '0 20px 50px rgba(0,0,0,.4)' }
 const primary: React.CSSProperties = { width: '100%', border: 0, borderRadius: 9, background: C.green, color: C.cream, padding: 11, fontWeight: 800 }
 const link: React.CSSProperties = { width: '100%', border: 0, background: 'transparent', color: C.green, marginTop: 9, cursor: 'pointer' }

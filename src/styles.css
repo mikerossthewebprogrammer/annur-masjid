@@ -1045,16 +1045,47 @@ button { font-family: inherit; }
 
   /* With several months selected the running total and save button fall below
      the fold on a phone, so the figure being committed is off-screen at the
-     moment of committing it. Pin them to the bottom of the panel. */
+     moment of committing it.
+
+     This is fixed rather than sticky: the total is the last child of the
+     payment panel, so a sticky element has no range below itself to stick
+     within and simply sits at its natural position. Verified — sticky left it
+     off-screen. The panel below reserves room so the last field is not
+     covered by the bar. */
   .admin-payment-total {
-    position: sticky;
+    position: fixed;
+    left: 0;
+    right: 0;
     bottom: 0;
-    z-index: 1;
-    margin: 12px -13px -13px;
-    padding: 10px 13px calc(10px + env(safe-area-inset-bottom));
+    z-index: 60;
+    margin: 0;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
     background: #eef3f0;
     border-top: 1px solid rgba(15, 92, 74, 0.12);
-    border-radius: 0 0 10px 10px;
+    box-shadow: 0 -6px 18px rgba(15, 92, 74, 0.1);
+  }
+
+  .admin-payment-panel { padding-bottom: 92px !important; }
+
+  /* The native control is about 24px tall, well under the touch floor, and
+     only its button is clickable — so size the button itself. */
+  .admin-root input[type='file'] {
+    min-height: 44px !important;
+    display: flex;
+    align-items: center;
+  }
+
+  .admin-root input[type='file']::file-selector-button {
+    min-height: 44px;
+    margin-right: 10px;
+    padding: 0 12px;
+    border: 1px solid rgba(15, 92, 74, 0.2);
+    border-radius: 9px;
+    background: rgba(15, 92, 74, 0.09);
+    color: var(--green);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
   }
 }
 

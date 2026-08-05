@@ -497,7 +497,7 @@ function ContributionSection({ family, year, setYear, canVoid, onRefresh, onErro
       <section style={{ ...card, padding: 17 }}>
         <SectionHeading title="পরিবারের চাঁদার অবস্থা" action={<div className="admin-action-group" style={{ gap: 8 }}><select className="admin-input--compact" aria-label="চাঁদার বছর" value={year} onChange={(e) => setYear(Number(e.target.value))} style={inputStyle}>{yearOptions().map((value) => <option key={value}>{value}</option>)}</select><button type="button" onClick={() => setShowPayment((value) => !value)} style={primaryBtn}>+ পেমেন্ট রেকর্ড</button></div>} />
         {showPayment && (
-          <div style={{ padding: 13, borderRadius: 10, background: 'rgba(15,92,74,.045)', marginBottom: 14 }}>
+          <div className="admin-payment-panel" style={{ padding: 13, borderRadius: 10, background: 'rgba(15,92,74,.045)', marginBottom: 14 }}>
             <div style={{ fontSize: 12.5, fontWeight: 800, color: C.green, marginBottom: 10 }}>যে মাস/বছরের জন্য পেমেন্ট, সেগুলো বেছে প্রতিটির বরাদ্দ লিখুন</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(145px,1fr))', gap: 8 }}>
               {family.periods.map((period) => (

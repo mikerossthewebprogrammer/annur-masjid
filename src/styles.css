@@ -899,8 +899,10 @@ button { font-family: inherit; }
     top: 0;
     left: 0;
     width: 100%;
+    /* Own margin rather than @page, which cannot be scoped by a selector and
+       would change page margins for the public site's printing too. */
     margin: 0;
-    padding: 0;
+    padding: 14mm 12mm;
     color: #26271f;
     background: #fff;
     font-family: 'SolaimanLipi', 'Hind Siliguri', system-ui, sans-serif;
@@ -938,8 +940,6 @@ button { font-family: inherit; }
     border-top: 1px solid #aaa;
     padding-top: 10px;
   }
-
-  @page { margin: 18mm; }
 }
 
 /* ---------- Audit history ----------

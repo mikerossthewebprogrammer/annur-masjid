@@ -30,7 +30,7 @@ export function Login() {
   }
 
   if (preAuth) return (
-    <div style={pageStyle}>
+    <div className="admin-root" style={pageStyle}>
       <div style={cardStyle}>
         {preAuth.authState === 'enrollment_required'
           ? <MfaEnrollment onComplete={() => nav('/dashboard')} />
@@ -40,7 +40,7 @@ export function Login() {
   )
 
   return (
-    <div style={pageStyle}>
+    <div className="admin-root" style={pageStyle}>
       <form
         onSubmit={onSubmit}
         style={cardStyle}

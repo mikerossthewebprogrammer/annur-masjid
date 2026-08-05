@@ -32,7 +32,7 @@ export function Dashboard() {
   const tabs = allTabs.filter((t) => !t.adminOnly || user?.role === 'admin')
 
   return (
-    <div style={{ minHeight: '100vh', background: C.cream }}>
+    <div className="admin-root" style={{ minHeight: '100vh', background: C.cream }}>
       {/* Top bar */}
       <header
         style={{

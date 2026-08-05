@@ -614,12 +614,16 @@ button { font-family: inherit; }
   .masjid-map-marker__pulse { animation: none; }
 }
 
-/* Filter panel controls */
+/* Filter panel controls. 16px is the floor on a phone: iOS Safari zooms the
+   viewport whenever a focused control computes smaller, which throws the
+   layout mid-form. Desktop keeps the denser 14px. Shared with the public
+   Accounts screen through TxnFilters, which wants the same floor. */
 .filter-input,
 .filter-select {
   width: 100%;
   font-family: 'SolaimanLipi', 'Hind Siliguri', system-ui, sans-serif;
-  font-size: 14px;
+  font-size: 16px;
+  min-height: 44px;
   color: #26271f;
   background: #fffdf6;
   border: 1.5px solid rgba(184, 145, 46, 0.4);
@@ -629,6 +633,11 @@ button { font-family: inherit; }
 }
 .filter-input:focus,
 .filter-select:focus { border-color: var(--green); }
+
+@media (min-width: 700px) {
+  .filter-input,
+  .filter-select { font-size: 14px; min-height: 0; }
+}
 
 /* Dashboard accounting layouts */
 .dashboard-tabs {
@@ -669,6 +678,142 @@ button { font-family: inherit; }
 
 @media (max-width: 520px) {
   .dashboard-tabs { padding-right: 8px !important; padding-left: 8px !important; }
-  .dashboard-tabs > button { padding-right: 10px !important; padding-left: 10px !important; font-size: 12px !important; }
   .admin-hide-mobile { display: none !important; }
 }
+
+/* ---------- Dashboard: mobile-operable layer ----------
+   The dashboard is styled almost entirely with React inline `style={{}}`
+   objects, which cannot carry media queries. Anything that has to change by
+   viewport width therefore lives here.
+
+   Element-level rules are scoped to `.admin-root` (set on the dashboard shell
+   and the login page) so the public site is untouched, and carry `!important`
+   where they must beat an inline declaration — the same reason the existing
+   `.admin-hide-mobile` rule above uses it. Breakpoints match the public site:
+   520 / 700 / 860.                                                          */
+
+@media (max-width: 699px) {
+  /* Input ergonomics. Every dashboard control computes below 16px today, so
+     tapping any field zooms the page and the user pinches back out. */
+  .admin-root input,
+  .admin-root select,
+  .admin-root textarea {
+    font-size: 16px !important;
+  }
+
+  .admin-root input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  .admin-root select,
+  .admin-root textarea {
+    min-height: 44px !important;
+  }
+
+  /* 44px minimum touch target. Buttons set padding but never min-height, so
+     these win without !important. */
+  .admin-root button { min-height: 44px; }
+
+  /* Native checkboxes render around 13px — too small to hit reliably. */
+  .admin-root input[type='checkbox'],
+  .admin-root input[type='radio'] {
+    width: 22px;
+    height: 22px;
+    min-height: 0 !important;
+    flex: none;
+  }
+}
+
+/* A row that reads as one line on a desktop and as a labeled card on a phone.
+   The inline styles on these rows set flex-direction and alignment, so the
+   mobile override has to outrank them. */
+@media (max-width: 699px) {
+  .admin-card-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  /* Label and value sit on one line inside the stacked card rather than
+     stacking again, which would double the card's height for no gain. */
+  .admin-card-row__field {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0 !important;
+  }
+
+  .admin-card-row__field > :first-child { margin-bottom: 0; }
+
+  /* Actions share the width of the card instead of stacking one per line. */
+  .admin-card-row__actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .admin-card-row__actions > * { flex: 1 1 auto; }
+}
+
+/* Form fields: one column on a phone, two on a tablet, auto-fit when wide. */
+.admin-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+}
+
+@media (min-width: 700px) {
+  .admin-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 860px) {
+  .admin-form-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+}
+
+.admin-form-grid__wide { grid-column: 1 / -1; }
+
+/* Page-level actions: full-width and stacked on a phone, inline above 700px. */
+.admin-action-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+
+.admin-action-group > * { width: 100%; }
+
+@media (min-width: 700px) {
+  .admin-action-group {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    width: auto;
+  }
+  .admin-action-group > * { width: auto; }
+}
+
+/* A page heading and its action group. */
+.admin-page-head {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+@media (min-width: 700px) {
+  .admin-page-head {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+  }
+}
+
+/* index.html sets viewport-fit=cover, so content can otherwise render under a
+   notch or home indicator. Mirrors the usage in BottomNav. */
+.admin-safe-x {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.admin-safe-top { padding-top: env(safe-area-inset-top); }

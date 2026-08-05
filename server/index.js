@@ -130,9 +130,11 @@ function toApiTxn(row, admin = false) {
     by: row.party,
     amount: row.amount,
   }
+  // sourceType is public: the Accounts screen filters family চাঁদা vs other
+  // transactions with it. It carries no household detail of its own.
+  transaction.sourceType = row.source_type
   if (admin) Object.assign(transaction, {
     visibility: row.visibility,
-    sourceType: row.source_type,
     familyId: row.family_id,
     paymentId: row.payment_id,
   })
@@ -1201,11 +1203,14 @@ export function createApp(database, options = {}) {
           (id,family_id,payment_date,amount,method,reference,note,received_by,request_key,ledger_transaction_id,created_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?)
       `).run(paymentId, family.id, paymentDate, amount, cleanText(req.body.method || 'cash', 60), cleanText(req.body.reference, 160), cleanText(req.body.note, 1000), req.user.sub, requestKey, transactionId, now())
+      // Public: the roster already publishes each household's paid total and
+      // payment history, and the Accounts totals already count this amount.
+      // Keeping the row private made the public ledger fail to add up.
       database.prepare(`
         INSERT INTO transactions
           (id,date,type,category,description,party,amount,created_by,created_at,visibility,source_type,family_id,payment_id)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
-      `).run(transactionId, paymentDate, 'in', 'পারিবারিক চাঁদা', `পারিবারিক চাঁদা - ${family.code}`, family.name, amount, req.user.sub, now(), 'private', 'family_contribution', family.id, paymentId)
+      `).run(transactionId, paymentDate, 'in', 'পারিবারিক চাঁদা', `পারিবারিক চাঁদা - ${family.code}`, family.name, amount, req.user.sub, now(), 'public', 'family_contribution', family.id, paymentId)
       const insertAllocation = database.prepare('INSERT INTO payment_allocations (payment_id,period_key,amount) VALUES (?,?,?)')
       for (const allocation of allocations) insertAllocation.run(paymentId, allocation.period_key, allocation.amount)
       audit(database, req.user.sub, 'payment.create', 'contribution_payment', paymentId, { familyId: family.id, amount, allocations })

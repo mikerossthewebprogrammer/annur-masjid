@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { openDatabase, resolveDatabasePath } from './open.js'
 import { MINIMUM_SQLITE_VERSION, assertRuntimeSqliteVersion } from './validate.js'
 
-export const CURRENT_SCHEMA_VERSION = 9
+export const CURRENT_SCHEMA_VERSION = 10
 
 const now = () => new Date().toISOString()
 
@@ -288,6 +288,20 @@ export const migrations = [
           updated_at TEXT
         );
         CREATE INDEX IF NOT EXISTS idx_billing_documents_date ON billing_documents(document_date DESC, created_at DESC);
+      `)
+    },
+  },
+  {
+    version: 10,
+    name: 'public_family_contribution_ledger',
+    up(database) {
+      // Family চাঁদা always counted toward the Accounts totals but was written
+      // as 'private', so it never appeared in the public transaction list and
+      // the page's own numbers did not reconcile. The roster already publishes
+      // each household's paid total, so these rows carry nothing new.
+      database.exec(`
+        UPDATE transactions SET visibility='public'
+        WHERE source_type='family_contribution' AND visibility='private';
       `)
     },
   },

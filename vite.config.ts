@@ -81,6 +81,13 @@ export default defineConfig({
     }),
   ],
   server: {
+    // The API's development origin allowlist (server/auth.js) accepts only
+    // localhost:5173. Vite's default behaviour is to walk to 5174 when 5173 is
+    // busy, and every login from that port is then rejected with
+    // ORIGIN_INVALID before the password is even read — which looks exactly
+    // like a wrong password. Fail to start instead, so the cause is visible.
+    port: 5173,
+    strictPort: true,
     proxy: {
       '/api': apiProxyTarget,
     },

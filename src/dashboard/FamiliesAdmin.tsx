@@ -453,15 +453,19 @@ function ContributionSection({ family, year, setYear, canVoid, onRefresh, onErro
     if (!receipt) return
     const clear = () => setReceipt(null)
     window.addEventListener('afterprint', clear)
-    // Give the print section a frame to paint before the dialog opens.
-    const frame = window.requestAnimationFrame(() => window.print())
+    // Let the print section commit before the dialog opens. This is a timeout
+    // rather than requestAnimationFrame deliberately: rAF does not fire while a
+    // tab is hidden or throttled, which would render the receipt and then never
+    // print it — a silent dead end. print() forces its own layout, so waiting
+    // for a screen paint buys nothing.
+    const frame = window.setTimeout(() => window.print(), 50)
     // afterprint does not fire everywhere, and a receipt left mounted would be
     // what a later manual print picked up instead of the screen. Clearing on a
     // delay bounds that without unmounting while the sheet is still rendering.
     const fallback = window.setTimeout(clear, 60000)
     return () => {
       window.removeEventListener('afterprint', clear)
-      window.cancelAnimationFrame(frame)
+      window.clearTimeout(frame)
       window.clearTimeout(fallback)
     }
   }, [receipt])

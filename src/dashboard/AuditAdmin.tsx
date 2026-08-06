@@ -34,30 +34,32 @@ export function AuditAdmin() {
       </div>
 
       {error && <ErrorPanel message={error} retry={load} />}
-      <section style={{ ...card, marginTop: error ? 14 : 0, overflowX: 'auto' }}>
+      <section className="admin-audit-shell" style={{ ...card, marginTop: error ? 14 : 0 }}>
         {loading ? (
           <div aria-live="polite" style={{ padding: 30, textAlign: 'center', color: C.muted }}>ইতিহাস লোড হচ্ছে…</div>
         ) : entries.length === 0 ? (
           <EmptyState>এখনও কোনো অডিট রেকর্ড নেই।</EmptyState>
         ) : (
-          <table style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse', fontSize: 12.5 }}>
-            <thead>
-              <tr style={{ background: 'rgba(15,92,74,.06)', color: C.muted, textAlign: 'left' }}>
-                <Th>তারিখ ও সময়</Th>
-                <Th>ব্যবহারকারী</Th>
-                <Th>কাজ</Th>
-                <Th>বিষয়</Th>
-                <Th>বিস্তারিত</Th>
+          // Roles are declared explicitly because the mobile restack sets
+          // display:block on these elements, which strips their implicit table
+          // semantics. Column width lives in CSS, not inline, so the mobile
+          // rule can actually drop it.
+          <table role="table" className="admin-audit-table">
+            <thead role="rowgroup">
+              <tr role="row" style={{ background: 'rgba(15,92,74,.06)', color: C.muted, textAlign: 'left' }}>
+                {COLUMNS.map((column) => (
+                  <th role="columnheader" scope="col" key={column} style={{ padding: '11px 13px', fontWeight: 800 }}>{column}</th>
+                ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {entries.map((entry) => (
-                <tr key={entry.id} style={{ borderTop: '1px solid rgba(15,92,74,.08)', verticalAlign: 'top' }}>
-                  <Td><span style={{ whiteSpace: 'nowrap' }}>{formatSafeDate(entry.createdAt)}</span></Td>
-                  <Td><strong>{entry.actor || 'সিস্টেম'}</strong></Td>
-                  <Td><span style={actionChip}>{labelAction(entry.action)}</span></Td>
-                  <Td>{labelEntity(entry.entityType)}{entry.entityId ? <span style={{ color: C.muted }}> #{entry.entityId}</span> : null}</Td>
-                  <Td><div style={{ maxWidth: 360, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: C.ink2 }}>{formatDetails(entry.details)}</div></Td>
+                <tr role="row" key={entry.id} style={{ borderTop: '1px solid rgba(15,92,74,.08)', verticalAlign: 'top' }}>
+                  <Td column={0}><span style={{ whiteSpace: 'nowrap' }}>{formatSafeDate(entry.createdAt)}</span></Td>
+                  <Td column={1}><strong>{entry.actor || 'সিস্টেম'}</strong></Td>
+                  <Td column={2}><span style={actionChip}>{labelAction(entry.action)}</span></Td>
+                  <Td column={3}>{labelEntity(entry.entityType)}{entry.entityId ? <span style={{ color: C.muted }}> #{entry.entityId}</span> : null}</Td>
+                  <Td column={4}><div style={{ maxWidth: 360, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: C.ink2 }}>{formatDetails(entry.details)}</div></Td>
                 </tr>
               ))}
             </tbody>
@@ -68,12 +70,20 @@ export function AuditAdmin() {
   )
 }
 
-function Th({ children }: { children: React.ReactNode }) {
-  return <th scope="col" style={{ padding: '11px 13px', fontWeight: 800 }}>{children}</th>
-}
+// One source for the column names, so the header and the labels the restacked
+// cells show on a phone cannot drift apart.
+const COLUMNS = ['তারিখ ও সময়', 'ব্যবহারকারী', 'কাজ', 'বিষয়', 'বিস্তারিত'] as const
 
-function Td({ children }: { children: React.ReactNode }) {
-  return <td style={{ padding: '11px 13px' }}>{children}</td>
+function Td({ column, children }: { column: number; children: React.ReactNode }) {
+  return (
+    <td role="cell" style={{ padding: '11px 13px' }}>
+      {/* A real element rather than ::before content: generated content is
+          announced inconsistently across screen readers, and the header row
+          already carries this name for assistive technology. */}
+      <span className="admin-audit-table__label" aria-hidden="true">{COLUMNS[column]}</span>
+      <span>{children}</span>
+    </td>
+  )
 }
 
 function labelAction(action: string) {

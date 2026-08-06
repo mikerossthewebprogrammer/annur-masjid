@@ -614,12 +614,16 @@ button { font-family: inherit; }
   .masjid-map-marker__pulse { animation: none; }
 }
 
-/* Filter panel controls */
+/* Filter panel controls. 16px is the floor on a phone: iOS Safari zooms the
+   viewport whenever a focused control computes smaller, which throws the
+   layout mid-form. Desktop keeps the denser 14px. Shared with the public
+   Accounts screen through TxnFilters, which wants the same floor. */
 .filter-input,
 .filter-select {
   width: 100%;
   font-family: 'SolaimanLipi', 'Hind Siliguri', system-ui, sans-serif;
-  font-size: 14px;
+  font-size: 16px;
+  min-height: 44px;
   color: #26271f;
   background: #fffdf6;
   border: 1.5px solid rgba(184, 145, 46, 0.4);
@@ -630,13 +634,105 @@ button { font-family: inherit; }
 .filter-input:focus,
 .filter-select:focus { border-color: var(--green); }
 
-/* Dashboard accounting layouts */
+@media (min-width: 700px) {
+  .filter-input,
+  .filter-select { font-size: 14px; min-height: 0; }
+}
+
+/* ---------- Dashboard shell ---------- */
+
+.dashboard-header__inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dashboard-header__identity { flex: 1; min-width: 0; }
+
+/* Truncate rather than wrap: a long username must not push the actions onto
+   another line. */
+.dashboard-header__identity > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* The tab strip pins on its own. The header above it scrolls away, so the
+   persistent chrome on a phone is one row rather than three. */
+.dashboard-tabbar {
+  background: var(--green-deep);
+  background-image: linear-gradient(180deg, #0f5c4a, #0a4034);
+  border-bottom: 2px solid var(--gold);
+}
+
 .dashboard-tabs {
   overflow-x: auto;
   scrollbar-width: thin;
+  padding: 0 18px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
 }
 
-.dashboard-tabs > button { flex: none; }
+.dashboard-tabs > button {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.dashboard-main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 22px 18px 60px;
+}
+
+@media (max-width: 859px) {
+  .dashboard-tabbar {
+    position: sticky;
+    top: 0;
+    z-index: 45;
+  }
+
+  /* Fade the trailing edge only while tabs are actually off-screen; an editor
+     sees four tabs and should get no false "more this way" hint. */
+  .dashboard-tabs[data-overflowing] {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+  }
+}
+
+@media (max-width: 699px) {
+  .dashboard-header {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .dashboard-header__inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px 14px;
+  }
+
+  .dashboard-tabs {
+    padding: 0 12px;
+  }
+
+  .dashboard-tabs > button { min-height: 44px; }
+
+  /* Reclaim horizontal room on a narrow screen; 12px each side instead of 18
+     gives the KPI and card grids another 24px to work with. */
+  .dashboard-main {
+    padding: 16px 12px calc(40px + env(safe-area-inset-bottom));
+  }
+}
 
 .admin-stat-grid {
   display: grid;
@@ -668,7 +764,431 @@ button { font-family: inherit; }
 }
 
 @media (max-width: 520px) {
-  .dashboard-tabs { padding-right: 8px !important; padding-left: 8px !important; }
-  .dashboard-tabs > button { padding-right: 10px !important; padding-left: 10px !important; font-size: 12px !important; }
+  .dashboard-tabs { padding-right: 8px; padding-left: 8px; }
   .admin-hide-mobile { display: none !important; }
+}
+
+/* ---------- Dashboard: mobile-operable layer ----------
+   The dashboard is styled almost entirely with React inline `style={{}}`
+   objects, which cannot carry media queries. Anything that has to change by
+   viewport width therefore lives here.
+
+   Element-level rules are scoped to `.admin-root` (set on the dashboard shell
+   and the login page) so the public site is untouched, and carry `!important`
+   where they must beat an inline declaration — the same reason the existing
+   `.admin-hide-mobile` rule above uses it. Breakpoints match the public site:
+   520 / 700 / 860.                                                          */
+
+@media (max-width: 699px) {
+  /* Input ergonomics. Every dashboard control computes below 16px today, so
+     tapping any field zooms the page and the user pinches back out. */
+  .admin-root input,
+  .admin-root select,
+  .admin-root textarea {
+    font-size: 16px !important;
+  }
+
+  .admin-root input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  .admin-root select,
+  .admin-root textarea {
+    min-height: 44px !important;
+  }
+
+  /* 44px minimum touch target. Buttons set padding but never min-height, so
+     these win without !important. */
+  .admin-root button { min-height: 44px; }
+
+  /* Native checkboxes render around 13px — too small to hit reliably. */
+  .admin-root input[type='checkbox'],
+  .admin-root input[type='radio'] {
+    width: 22px;
+    height: 22px;
+    min-height: 0 !important;
+    flex: none;
+  }
+}
+
+/* A row that reads as one line on a desktop and as a labeled card on a phone.
+   The inline styles on these rows set flex-direction and alignment, so the
+   mobile override has to outrank them. */
+@media (max-width: 699px) {
+  .admin-card-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  /* Label and value sit on one line inside the stacked card rather than
+     stacking again, which would double the card's height for no gain. */
+  .admin-card-row__field {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0 !important;
+  }
+
+  .admin-card-row__field > :first-child { margin-bottom: 0; }
+
+  /* Actions share the width of the card instead of stacking one per line. */
+  .admin-card-row__actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .admin-card-row__actions > * { flex: 1 1 auto; }
+}
+
+/* Form fields: one column on a phone, two on a tablet, auto-fit when wide. */
+.admin-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+}
+
+@media (min-width: 700px) {
+  .admin-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 860px) {
+  .admin-form-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+}
+
+.admin-form-grid__wide { grid-column: 1 / -1; }
+
+/* KPI cards. Two per row on a phone: auto-fit at minmax(165px) needs 341px for
+   two columns and a 360px screen only offers about 336px, so it would drop to
+   one card per row and turn the overview into a very long scroll. Above 700px
+   this is exactly the previous auto-fit behaviour. */
+.admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 700px) {
+  .admin-kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+    gap: 11px;
+  }
+}
+
+/* ---------- Contribution receipt ----------
+   Rendered into this document and printed, rather than written into a popup.
+   Never visible on screen. */
+.admin-receipt { display: none; }
+
+@media print {
+  /* Scoped to a page that actually carries a receipt. Unscoped this hid every
+     printed page in the app — including the public site, which loads the same
+     stylesheet — so printing anything but a receipt produced a blank sheet.
+     Where :has() is unsupported the rule drops and printing behaves as it did
+     before receipts moved in-page, which is the right way to fail.
+
+     visibility rather than display, so hiding the app does not collapse the
+     receipt's own ancestors. */
+  body:has(.admin-receipt) * { visibility: hidden; }
+
+  body:has(.admin-receipt) .admin-receipt,
+  body:has(.admin-receipt) .admin-receipt * { visibility: visible; }
+
+  .admin-receipt {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    /* Own margin rather than @page, which cannot be scoped by a selector and
+       would change page margins for the public site's printing too. */
+    margin: 0;
+    padding: 14mm 12mm;
+    color: #26271f;
+    background: #fff;
+    font-family: 'SolaimanLipi', 'Hind Siliguri', system-ui, sans-serif;
+  }
+
+  .admin-receipt h1 {
+    color: #0f5c4a;
+    margin: 0 0 4px;
+    font-size: 22px;
+  }
+
+  .admin-receipt__meta { color: #666; font-size: 13px; }
+
+  .admin-receipt table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 25px 0;
+  }
+
+  .admin-receipt td,
+  .admin-receipt th {
+    padding: 10px;
+    border-bottom: 1px solid #ddd;
+    text-align: left;
+  }
+
+  .admin-receipt__total {
+    font-size: 20px;
+    font-weight: 800;
+    text-align: right;
+  }
+
+  .admin-receipt__footer {
+    margin-top: 60px;
+    border-top: 1px solid #aaa;
+    padding-top: 10px;
+  }
+}
+
+/* ---------- Audit history ----------
+   The only real table in the dashboard. Above 700px it stays a table and
+   scrolls sideways if the viewport is narrower than its 720px minimum; below
+   that the minimum is dropped and each row restacks into labelled fields, so
+   the log reads without a sideways gesture. */
+.admin-audit-shell { overflow-x: auto; }
+
+.admin-audit-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.admin-audit-table__label { display: none; }
+
+@media (max-width: 699px) {
+  .admin-audit-shell { overflow-x: visible; }
+
+  .admin-audit-table {
+    min-width: 0;
+    display: block;
+  }
+
+  .admin-audit-table thead,
+  .admin-audit-table tbody,
+  .admin-audit-table tr,
+  .admin-audit-table td {
+    display: block;
+  }
+
+  /* The header stays in the DOM for assistive technology, which still reads it
+     through the declared roles, but the visible label per cell replaces it. */
+  .admin-audit-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .admin-audit-table tr { padding: 6px 0; }
+
+  .admin-audit-table td {
+    display: grid;
+    grid-template-columns: minmax(0, 92px) minmax(0, 1fr);
+    gap: 10px;
+    padding: 5px 13px;
+  }
+
+  .admin-audit-table__label {
+    display: block;
+    color: var(--muted, #8a8c7c);
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+}
+
+/* A prayer row is a 90 + 90 + 90 + 140px flex line — about 500px, so on a
+   phone it wrapped into a stack where the labels drifted from their fields.
+   Below 700px it becomes a card: name, then period and time side by side,
+   then the note. The desktop line is untouched. */
+@media (max-width: 699px) {
+  .admin-prayer-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end !important;
+    gap: 10px !important;
+  }
+
+  .admin-prayer-row > * {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+
+  .admin-prayer-row__name {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .admin-prayer-row__note { grid-column: 1 / -1; }
+}
+
+/* Denser control for inline positions such as a year selector beside a button.
+   Below 700px the 44px floor above outranks this and the control grows back. */
+.admin-input--compact {
+  min-height: 34px;
+  padding: 5px 8px;
+}
+
+/* Household facts under the detail header: a wrapping flex row leaves ragged
+   gaps at phone widths, so pair them up instead. */
+.admin-info-strip {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 699px) {
+  .admin-info-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  /* With several months selected the running total and save button fall below
+     the fold on a phone, so the figure being committed is off-screen at the
+     moment of committing it.
+
+     This is fixed rather than sticky: the total is the last child of the
+     payment panel, so a sticky element has no range below itself to stick
+     within and simply sits at its natural position. Verified — sticky left it
+     off-screen. The panel below reserves room so the last field is not
+     covered by the bar. */
+  .admin-payment-total {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    margin: 0;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    background: #eef3f0;
+    border-top: 1px solid rgba(15, 92, 74, 0.12);
+    box-shadow: 0 -6px 18px rgba(15, 92, 74, 0.1);
+  }
+
+  .admin-payment-panel { padding-bottom: 92px !important; }
+
+  /* The native control is about 24px tall, well under the touch floor, and
+     only its button is clickable — so size the button itself. */
+  .admin-root input[type='file'] {
+    min-height: 44px !important;
+  }
+
+  .admin-root input[type='file']::file-selector-button {
+    min-height: 44px;
+    margin-right: 10px;
+    padding: 0 12px;
+    border: 1px solid rgba(15, 92, 74, 0.2);
+    border-radius: 9px;
+    background: rgba(15, 92, 74, 0.09);
+    color: var(--green);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+  }
+}
+
+/* From/to date pair. Two date inputs at a 16px font need roughly 150px each,
+   which stops fitting side by side on the narrowest phones. Shared with the
+   public Accounts screen via TxnFilters, where the same limit applies. */
+.admin-date-range {
+  display: flex;
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .admin-date-range { flex-direction: column; }
+}
+
+/* Page-level actions: full-width and stacked on a phone, inline above 700px. */
+.admin-action-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+
+.admin-action-group > * { width: 100%; }
+
+@media (min-width: 700px) {
+  .admin-action-group {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    width: auto;
+  }
+  .admin-action-group > * { width: auto; }
+}
+
+/* A page heading and its action group. */
+.admin-page-head {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+@media (min-width: 700px) {
+  .admin-page-head {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+  }
+}
+
+/* index.html sets viewport-fit=cover, so content can otherwise render under a
+   notch or home indicator. Mirrors the usage in BottomNav. */
+.admin-safe-x {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.admin-safe-top { padding-top: env(safe-area-inset-top); }
+
+/* ---------- Dialogs and the login page ----------
+   Centring a dialog is right on a desktop and wrong on a phone: when the
+   on-screen keyboard opens, a centred card is pushed off the top and its save
+   button becomes unreachable. Below 700px the overlay scrolls and the card
+   starts at the top instead. */
+.admin-modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.admin-modal__card {
+  width: 100%;
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+}
+
+@media (max-width: 699px) {
+  .admin-modal {
+    align-items: flex-start;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .admin-modal__card { max-height: none; }
+}
+
+/* 100vh on a mobile browser counts the collapsing URL bar, leaving a gap
+   under the fold. dvh tracks the visible viewport; the vh line is the
+   fallback for anything that does not support it. */
+.admin-login-page {
+  min-height: 100vh;
+  min-height: 100dvh;
 }

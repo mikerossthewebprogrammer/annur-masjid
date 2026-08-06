@@ -48,8 +48,8 @@ export function PrayerTimesAdmin() {
 
       <div style={{ ...card, overflow: 'hidden', marginBottom: 16 }}>
         {data.prayers.map((p, i) => (
-          <div key={i} style={{ display: 'flex', gap: 12, padding: '14px 16px', borderBottom: '1px solid rgba(15,92,74,.08)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <div style={{ flex: 'none', width: 90 }}>
+          <div key={i} className="admin-prayer-row" style={{ display: 'flex', gap: 12, padding: '14px 16px', borderBottom: '1px solid rgba(15,92,74,.08)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <div className="admin-prayer-row__name" style={{ flex: 'none', width: 90 }}>
               <div style={{ fontWeight: 700, color: C.ink }}>{p.name}</div>
               <div style={{ fontFamily: F.arabic, color: C.goldInk, fontSize: 14 }}>{p.ar}</div>
             </div>
@@ -61,7 +61,7 @@ export function PrayerTimesAdmin() {
               <label style={fieldLabel}>{T.fieldTime}</label>
               <input className="filter-input" value={p.time} onChange={(e) => patchPrayer(i, 'time', e.target.value)} />
             </div>
-            <div style={{ flex: 1, minWidth: 140 }}>
+            <div className="admin-prayer-row__note" style={{ flex: 1, minWidth: 140 }}>
               <label style={fieldLabel}>{T.fieldNote}</label>
               <input className="filter-input" value={p.note} onChange={(e) => patchPrayer(i, 'note', e.target.value)} />
             </div>

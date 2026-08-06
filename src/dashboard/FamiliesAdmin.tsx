@@ -242,12 +242,12 @@ export function FamiliesAdmin() {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'space-between', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+      <div className="admin-page-head">
         <div>
           <h1 style={{ margin: 0, color: C.green, fontFamily: F.ui, fontSize: 21 }}>পরিবার ও চাঁদা</h1>
           <div style={{ color: C.muted, fontSize: 12, marginTop: 3 }}>মহল্লার পরিবার, সদস্য এবং মাসিক/বার্ষিক পরিশোধ</div>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="admin-action-group">
           <input ref={importRef} type="file" accept=".csv,text/csv" hidden onChange={(event) => event.target.files?.[0] && importCsv(event.target.files[0])} />
           {canManage && <button type="button" disabled={busy} onClick={() => importRef.current?.click()} style={subtleBtn}>CSV ইমপোর্ট</button>}
           <button type="button" onClick={exportCsv} style={subtleBtn}>CSV এক্সপোর্ট</button>
@@ -287,17 +287,27 @@ export function FamiliesAdmin() {
 
       <div style={{ ...card, overflow: 'hidden', marginTop: error || form ? 14 : 0 }}>
         {loading ? <div style={{ padding: 30, textAlign: 'center', color: C.muted }}>তালিকা লোড হচ্ছে…</div> : families.length === 0 ? <EmptyState>কোনো পরিবার পাওয়া যায়নি।</EmptyState> : families.map((family) => (
-          <button key={family.id} type="button" onClick={() => setSelectedId(family.id)} style={familyRow}>
+          <button className="admin-card-row" key={family.id} type="button" onClick={() => setSelectedId(family.id)} style={familyRow}>
             <div style={{ flex: '1 1 210px', minWidth: 0, textAlign: 'left' }}>
               <div style={{ color: C.ink, fontWeight: 800, fontSize: 14 }}>{family.name} <span style={{ color: C.muted, fontSize: 10.5 }}>({family.code})</span></div>
               <div style={{ color: C.muted, fontSize: 11 }}>
                 {family.address || 'বাড়ি নেই'} · {family.phone || 'ফোন নেই'} · {toBn(family.memberCount || 0)} জন
               </div>
             </div>
-            <div style={{ minWidth: 100, textAlign: 'left' }}><div style={miniLabel}>চাঁদা</div><Money value={family.amount} /> <span style={{ color: C.muted, fontSize: 10 }}>/{family.frequency === 'annual' ? 'বছর' : 'মাস'}</span></div>
-            <div style={{ minWidth: 94, textAlign: 'left' }}><div style={miniLabel}>বকেয়া</div><Money value={family.outstanding || 0} color={(family.outstanding || 0) > 0 ? C.danger : C.green} /></div>
-            <StatusChip status={family.active ? (family.status || ((family.outstanding || 0) > 0 ? 'overdue' : 'active')) : 'inactive'} />
-            <span aria-hidden="true" style={{ color: C.green, fontWeight: 800 }}>›</span>
+            <div className="admin-card-row__field" style={{ minWidth: 100, textAlign: 'left' }}>
+              <div style={miniLabel}>চাঁদা</div>
+              <div><Money value={family.amount} /> <span style={{ color: C.muted, fontSize: 10 }}>/{family.frequency === 'annual' ? 'বছর' : 'মাস'}</span></div>
+            </div>
+            <div className="admin-card-row__field" style={{ minWidth: 94, textAlign: 'left' }}>
+              <div style={miniLabel}>বকেয়া</div>
+              <div><Money value={family.outstanding || 0} color={(family.outstanding || 0) > 0 ? C.danger : C.green} /></div>
+            </div>
+            {/* Chip and chevron travel together so the chevron does not land on
+                a line of its own once the row stacks. */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <StatusChip status={family.active ? (family.status || ((family.outstanding || 0) > 0 ? 'overdue' : 'active')) : 'inactive'} />
+              <span aria-hidden="true" style={{ color: C.green, fontWeight: 800 }}>›</span>
+            </div>
           </button>
         ))}
       </div>
@@ -320,7 +330,7 @@ function FamilyForm({ draft, setDraft, editing, onSave, onClose, busy }: {
       <div style={{ margin: '-2px 0 13px', padding: '9px 11px', borderRadius: 9, background: 'rgba(201,162,39,.09)', color: C.ink2, fontSize: 11.5 }}>
         চাঁদা পুরো পরিবারের জন্য একবার নির্ধারিত হবে—পরিবারে সদস্য যতজনই থাকুক, পরিমাণ সদস্য সংখ্যা দিয়ে গুণ হবে না।
       </div>
-      <div style={formGrid}>
+      <div className="admin-form-grid">
         <Field label="পরিবার কোড *"><input value={draft.code} onChange={(e) => patch({ code: e.target.value })} placeholder="F-001" style={inputStyle} /></Field>
         <Field label="পরিবারের নাম *"><input value={draft.name} onChange={(e) => patch({ name: e.target.value })} style={inputStyle} /></Field>
         <Field label="পরিবার প্রধান"><input value={draft.headName} onChange={(e) => patch({ headName: e.target.value })} style={inputStyle} /></Field>
@@ -364,7 +374,7 @@ function FamilyDetailView({ family, year, setYear, canManage, onEdit, onRefresh,
           </div>
           {canManage && <button type="button" onClick={onEdit} style={compactButton}>পরিবার সম্পাদনা</button>}
         </div>
-        <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(15,92,74,.08)' }}>
+        <div className="admin-info-strip" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(15,92,74,.08)' }}>
           <Info label="পুরো পরিবারের চাঁদা" value={`${formatTk(family.amount)} / ${family.frequency === 'annual' ? 'বছর' : 'মাস'}`} />
           <Info label="শেষ দিন" value={`প্রতি সময়ের ${toBn(family.dueDay || 10)} তারিখ`} />
           <Info label="শুরু" value={formatSafeDate(family.startDate)} />
@@ -400,7 +410,7 @@ function MembersSection({ family, canManage, onRefresh, onError }: { family: Fam
     <section style={{ ...card, padding: 17 }}>
       <SectionHeading title={`পরিবারের সদস্য (${toBn(family.members.length)})`} action={canManage ? <button type="button" onClick={() => { setEditing(''); setDraft(emptyMember()) }} style={compactButton}>+ সদস্য যোগ</button> : undefined} />
       {editing != null && (
-        <div style={{ ...formGrid, padding: 12, marginBottom: 12, borderRadius: 10, background: 'rgba(15,92,74,.045)' }}>
+        <div className="admin-form-grid" style={{ padding: 12, marginBottom: 12, borderRadius: 10, background: 'rgba(15,92,74,.045)' }}>
           <Field label="নাম *"><input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} style={inputStyle} /></Field>
           <Field label="সম্পর্ক"><input value={draft.relation} onChange={(e) => setDraft({ ...draft, relation: e.target.value })} placeholder="পিতা / মাতা / সন্তান" style={inputStyle} /></Field>
           <Field label="ফোন"><input value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} style={inputStyle} /></Field>
@@ -409,11 +419,13 @@ function MembersSection({ family, canManage, onRefresh, onError }: { family: Fam
         </div>
       )}
       {family.members.length === 0 ? <EmptyState>এখনও কোনো সদস্য যোগ করা হয়নি।</EmptyState> : family.members.map((member) => (
-        <div key={member.id} style={listRow}>
-          <div style={{ flex: 1 }}><strong>{member.name}</strong><div style={{ color: C.muted, fontSize: 10.5 }}>{member.relation || 'সম্পর্ক নেই'} · {member.phone || 'ফোন নেই'}</div></div>
-          <StatusChip status={member.active === false ? 'inactive' : 'active'} />
-          {canManage && <button type="button" onClick={() => openEdit(member)} style={compactButton}>সম্পাদনা</button>}
-          {canManage && <button type="button" onClick={() => remove(member)} style={dangerButton}>সরান</button>}
+        <div className="admin-card-row" key={member.id} style={listRow}>
+          <div style={{ flex: 1, minWidth: 0 }}><strong>{member.name}</strong><div style={{ color: C.muted, fontSize: 10.5 }}>{member.relation || 'সম্পর্ক নেই'} · {member.phone || 'ফোন নেই'}</div></div>
+          <div className="admin-card-row__actions" style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <StatusChip status={member.active === false ? 'inactive' : 'active'} />
+            {canManage && <button type="button" onClick={() => openEdit(member)} style={compactButton}>সম্পাদনা</button>}
+            {canManage && <button type="button" onClick={() => remove(member)} style={dangerButton}>সরান</button>}
+          </div>
         </div>
       ))}
     </section>
@@ -428,7 +440,35 @@ function ContributionSection({ family, year, setYear, canVoid, onRefresh, onErro
   const [reminderPeriod, setReminderPeriod] = useState('')
   const [reminderNote, setReminderNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const [receipt, setReceipt] = useState<ContributionPayment | null>(null)
+  const [voidTarget, setVoidTarget] = useState<ContributionPayment | null>(null)
+  const [voidReason, setVoidReason] = useState('')
   const total = selected.reduce((sum, key) => sum + (Number(allocations[key]) || 0), 0)
+
+  // The receipt is rendered into this document and printed, rather than written
+  // into a popup window. A popup carries no viewport meta tag, so a phone lays
+  // it out at the ~980px default and shows it zoomed out, and mobile browsers
+  // ignore the window size and replace the dashboard with a full tab.
+  useEffect(() => {
+    if (!receipt) return
+    const clear = () => setReceipt(null)
+    window.addEventListener('afterprint', clear)
+    // Let the print section commit before the dialog opens. This is a timeout
+    // rather than requestAnimationFrame deliberately: rAF does not fire while a
+    // tab is hidden or throttled, which would render the receipt and then never
+    // print it — a silent dead end. print() forces its own layout, so waiting
+    // for a screen paint buys nothing.
+    const frame = window.setTimeout(() => window.print(), 50)
+    // afterprint does not fire everywhere, and a receipt left mounted would be
+    // what a later manual print picked up instead of the screen. Clearing on a
+    // delay bounds that without unmounting while the sheet is still rendering.
+    const fallback = window.setTimeout(clear, 60000)
+    return () => {
+      window.removeEventListener('afterprint', clear)
+      window.clearTimeout(frame)
+      window.clearTimeout(fallback)
+    }
+  }, [receipt])
 
   function togglePeriod(key: string, outstanding: number) {
     setSelected((current) => current.includes(key) ? current.filter((value) => value !== key) : [...current, key])
@@ -446,10 +486,15 @@ function ContributionSection({ family, year, setYear, canVoid, onRefresh, onErro
       setShowPayment(false); setSelected([]); setAllocations({}); setPayment(emptyPayment()); await onRefresh()
     } catch (err) { onError(messageOf(err, 'পেমেন্ট রেকর্ড করা যায়নি।')) } finally { setBusy(false) }
   }
-  async function voidPayment(item: ContributionPayment) {
-    const reason = prompt('পেমেন্ট বাতিল করার কারণ লিখুন:')?.trim()
-    if (!reason) return
-    try { await api.voidFamilyPayment(item.id, reason); await onRefresh() } catch (err) { onError(messageOf(err, 'পেমেন্ট বাতিল করা যায়নি।')) }
+  async function confirmVoid() {
+    const reason = voidReason.trim()
+    if (!voidTarget || !reason) return
+    setBusy(true)
+    try {
+      await api.voidFamilyPayment(voidTarget.id, reason)
+      setVoidTarget(null); setVoidReason('')
+      await onRefresh()
+    } catch (err) { onError(messageOf(err, 'পেমেন্ট বাতিল করা যায়নি।')) } finally { setBusy(false) }
   }
   async function logReminder() {
     if (!reminderPeriod || !reminderNote.trim()) return onError('সময়কাল এবং স্মরণের নোট দিন।')
@@ -459,26 +504,32 @@ function ContributionSection({ family, year, setYear, canVoid, onRefresh, onErro
   return (
     <>
       <section style={{ ...card, padding: 17 }}>
-        <SectionHeading title="পরিবারের চাঁদার অবস্থা" action={<div style={{ display: 'flex', gap: 8 }}><select aria-label="চাঁদার বছর" value={year} onChange={(e) => setYear(Number(e.target.value))} style={{ ...inputStyle, minHeight: 34, padding: '5px 8px' }}>{yearOptions().map((value) => <option key={value}>{value}</option>)}</select><button type="button" onClick={() => setShowPayment((value) => !value)} style={primaryBtn}>+ পেমেন্ট রেকর্ড</button></div>} />
+        <SectionHeading title="পরিবারের চাঁদার অবস্থা" action={<div className="admin-action-group" style={{ gap: 8 }}><select className="admin-input--compact" aria-label="চাঁদার বছর" value={year} onChange={(e) => setYear(Number(e.target.value))} style={inputStyle}>{yearOptions().map((value) => <option key={value}>{value}</option>)}</select><button type="button" onClick={() => setShowPayment((value) => !value)} style={primaryBtn}>+ পেমেন্ট রেকর্ড</button></div>} />
         {showPayment && (
-          <div style={{ padding: 13, borderRadius: 10, background: 'rgba(15,92,74,.045)', marginBottom: 14 }}>
+          <div className="admin-payment-panel" style={{ padding: 13, borderRadius: 10, background: 'rgba(15,92,74,.045)', marginBottom: 14 }}>
             <div style={{ fontSize: 12.5, fontWeight: 800, color: C.green, marginBottom: 10 }}>যে মাস/বছরের জন্য পেমেন্ট, সেগুলো বেছে প্রতিটির বরাদ্দ লিখুন</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(145px,1fr))', gap: 8 }}>
               {family.periods.map((period) => (
-                <label key={period.key} style={{ padding: 9, opacity: period.outstanding <= 0 ? .55 : 1, border: `1px solid ${selected.includes(period.key) ? C.gold : 'rgba(15,92,74,.15)'}`, borderRadius: 9, background: selected.includes(period.key) ? 'rgba(201,162,39,.08)' : '#fff' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 700 }}><input type="checkbox" disabled={period.outstanding <= 0} checked={selected.includes(period.key)} onChange={() => togglePeriod(period.key, period.outstanding)} />{period.label}</span>
-                  <div style={{ color: C.muted, fontSize: 10.5, margin: '4px 0' }}>বকেয়া {formatTk(period.outstanding)}</div>
-                  {selected.includes(period.key) && <input aria-label={`${period.label} বরাদ্দ`} type="number" min={0} max={period.outstanding || undefined} value={allocations[period.key] || ''} onChange={(e) => setAllocations({ ...allocations, [period.key]: Number(e.target.value) })} style={{ ...inputStyle, minHeight: 32, padding: '4px 7px' }} />}
-                </label>
+                <div key={period.key} style={{ padding: 9, opacity: period.outstanding <= 0 ? .55 : 1, border: `1px solid ${selected.includes(period.key) ? C.gold : 'rgba(15,92,74,.15)'}`, borderRadius: 9, background: selected.includes(period.key) ? 'rgba(201,162,39,.08)' : '#fff' }}>
+                  {/* The label covers the period name and its outstanding line, so
+                      the whole cell toggles rather than only the checkbox. The
+                      allocation field stays outside it — a number input nested in
+                      a label is one stray tap away from toggling the period off. */}
+                  <label style={{ display: 'block', cursor: period.outstanding <= 0 ? 'default' : 'pointer' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 700 }}><input type="checkbox" disabled={period.outstanding <= 0} checked={selected.includes(period.key)} onChange={() => togglePeriod(period.key, period.outstanding)} />{period.label}</span>
+                    <div style={{ color: C.muted, fontSize: 10.5, margin: '4px 0' }}>বকেয়া {formatTk(period.outstanding)}</div>
+                  </label>
+                  {selected.includes(period.key) && <input className="admin-input--compact" aria-label={`${period.label} বরাদ্দ`} type="number" min={0} max={period.outstanding || undefined} value={allocations[period.key] || ''} onChange={(e) => setAllocations({ ...allocations, [period.key]: Number(e.target.value) })} style={inputStyle} />}
+                </div>
               ))}
             </div>
-            <div style={{ ...formGrid, marginTop: 11 }}>
+            <div className="admin-form-grid" style={{ marginTop: 11 }}>
               <Field label="তারিখ"><input type="date" value={payment.date} onChange={(e) => setPayment({ ...payment, date: e.target.value })} style={inputStyle} /></Field>
               <Field label="পদ্ধতি"><select value={payment.method} onChange={(e) => setPayment({ ...payment, method: e.target.value })} style={inputStyle}><option value="cash">নগদ</option><option value="bkash">বিকাশ</option><option value="bank">ব্যাংক</option><option value="other">অন্যান্য</option></select></Field>
               <Field label="রেফারেন্স"><input value={payment.reference} onChange={(e) => setPayment({ ...payment, reference: e.target.value })} style={inputStyle} /></Field>
               <Field label="নোট"><input value={payment.note} onChange={(e) => setPayment({ ...payment, note: e.target.value })} style={inputStyle} /></Field>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><strong>মোট: {formatTk(total)}</strong><button type="button" disabled={busy} onClick={recordPayment} style={primaryBtn}>{busy ? 'সংরক্ষণ হচ্ছে…' : 'পেমেন্ট সংরক্ষণ'}</button><button type="button" onClick={() => setShowPayment(false)} style={subtleBtn}>বাতিল</button></div>
+            <div className="admin-payment-total" style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><strong>মোট: {formatTk(total)}</strong><button type="button" disabled={busy} onClick={recordPayment} style={primaryBtn}>{busy ? 'সংরক্ষণ হচ্ছে…' : 'পেমেন্ট সংরক্ষণ'}</button><button type="button" onClick={() => setShowPayment(false)} style={subtleBtn}>বাতিল</button></div>
           </div>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(145px,1fr))', gap: 8 }}>
@@ -489,9 +540,14 @@ function ContributionSection({ family, year, setYear, canVoid, onRefresh, onErro
       <section style={{ ...card, padding: 17 }}>
         <SectionHeading title="পেমেন্ট ইতিহাস" />
         {family.payments.length === 0 ? <EmptyState>এখনও কোনো পেমেন্ট নেই।</EmptyState> : family.payments.map((item) => (
-          <div key={item.id} style={{ ...listRow, opacity: item.voided ? .55 : 1 }}>
-            <div style={{ flex: 1, minWidth: 180 }}><strong>{formatTk(item.amount)}</strong> · {methodLabel(item.method)}<div style={{ color: C.muted, fontSize: 10.5 }}>{formatSafeDate(item.date)} · {item.allocations.map((a) => `${a.periodKey}: ${formatTk(a.amount)}`).join(', ') || 'বরাদ্দ নেই'}{item.reference ? ` · ${item.reference}` : ''}</div>{item.voided && <div style={{ color: C.danger, fontSize: 10.5 }}>বাতিল: {item.voidReason}</div>}</div>
-            {!item.voided && <><button type="button" onClick={() => printReceipt(family, item)} style={compactButton}>রসিদ</button>{canVoid && <button type="button" onClick={() => voidPayment(item)} style={dangerButton}>বাতিল করুন</button>}</>}
+          <div className="admin-card-row" key={item.id} style={{ ...listRow, opacity: item.voided ? .55 : 1 }}>
+            <div style={{ flex: 1, minWidth: 0 }}><strong>{formatTk(item.amount)}</strong> · {methodLabel(item.method)}<div style={{ color: C.muted, fontSize: 10.5 }}>{formatSafeDate(item.date)} · {item.allocations.map((a) => `${a.periodKey}: ${formatTk(a.amount)}`).join(', ') || 'বরাদ্দ নেই'}{item.reference ? ` · ${item.reference}` : ''}</div>{item.voided && <div style={{ color: C.danger, fontSize: 10.5 }}>বাতিল: {item.voidReason}</div>}</div>
+            {!item.voided && (
+              <div className="admin-card-row__actions" style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                <button type="button" onClick={() => setReceipt(item)} style={compactButton}>রসিদ</button>
+                {canVoid && <button type="button" onClick={() => { setVoidTarget(item); setVoidReason('') }} style={dangerButton}>বাতিল করুন</button>}
+              </div>
+            )}
           </div>
         ))}
       </section>
@@ -505,7 +561,62 @@ function ContributionSection({ family, year, setYear, canVoid, onRefresh, onErro
         </div>
         {(family.reminders || []).map((item) => <div key={item.id} style={listRow}><div><strong>{item.periodKey}</strong> · {item.note}<div style={{ color: C.muted, fontSize: 10.5 }}>{formatSafeDate(item.createdAt)}{item.actor ? ` · ${item.actor}` : ''}</div></div></div>)}
       </section>
+
+      {voidTarget && (
+        <div className="admin-modal" style={{ zIndex: 90, background: 'rgba(10,64,52,.55)' }} role="dialog" aria-modal="true" aria-labelledby="void-title">
+          <div className="admin-modal__card" style={{ maxWidth: 380, background: C.cream, borderRadius: 16, border: `1px solid ${C.gold}`, padding: 22 }}>
+            <div id="void-title" style={{ fontFamily: F.ui, fontWeight: 700, fontSize: 17, color: C.green, marginBottom: 4 }}>পেমেন্ট বাতিল করুন</div>
+            <div style={{ color: C.muted, fontSize: 12, marginBottom: 14 }}>{formatTk(voidTarget.amount)} · {formatSafeDate(voidTarget.date)}</div>
+
+            <label htmlFor="void-reason" style={fieldLabel}>পেমেন্ট বাতিল করার কারণ লিখুন</label>
+            <textarea id="void-reason" className="filter-input" rows={3} value={voidReason} onChange={(event) => setVoidReason(event.target.value)} style={{ resize: 'vertical' }} autoFocus />
+
+            <div className="admin-action-group" style={{ marginTop: 16 }}>
+              <button type="button" disabled={busy || !voidReason.trim()} onClick={confirmVoid} style={{ ...dangerButton, opacity: busy || !voidReason.trim() ? 0.6 : 1 }}>
+                {busy ? 'বাতিল হচ্ছে…' : 'বাতিল করুন'}
+              </button>
+              <button type="button" onClick={() => { setVoidTarget(null); setVoidReason('') }} style={subtleBtn}>ফিরে যান</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {receipt && <Receipt family={family} payment={receipt} />}
     </>
+  )
+}
+
+// Printed, never shown on screen — .admin-receipt is display:none outside an
+// @media print context. Rendered as JSX so React escapes the household name,
+// note and reference; the old string-built popup needed a manual escapeHtml.
+function Receipt({ family, payment }: { family: FamilyDetail; payment: ContributionPayment }) {
+  return (
+    <section className="admin-receipt" aria-hidden="true">
+      <h1>সোনারগাঁও সরকারবাড়ী জামে মসজিদ</h1>
+      <div className="admin-receipt__meta">পারিবারিক চাঁদার রসিদ · #{payment.id}</div>
+      <p>
+        <strong>পরিবার:</strong> {family.name} ({family.code})<br />
+        <strong>তারিখ:</strong> {formatSafeDate(payment.date)}<br />
+        <strong>পদ্ধতি:</strong> {methodLabel(payment.method)}
+        {payment.reference ? <><br /><strong>রেফারেন্স:</strong> {payment.reference}</> : null}
+      </p>
+      <table>
+        <thead>
+          <tr><th>সময়কাল</th><th style={{ textAlign: 'right' }}>পরিমাণ</th></tr>
+        </thead>
+        <tbody>
+          {payment.allocations.map((item) => (
+            <tr key={item.periodKey}>
+              <td>{item.periodKey}</td>
+              <td style={{ textAlign: 'right' }}>{formatTk(item.amount)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="admin-receipt__total">মোট: {formatTk(payment.amount)}</div>
+      {payment.note && <p><strong>নোট:</strong> {payment.note}</p>}
+      <div className="admin-receipt__footer">আদায়কারীর স্বাক্ষর</div>
+    </section>
   )
 }
 
@@ -529,20 +640,6 @@ function messageOf(error: unknown, fallback: string) {
   return error instanceof ApiError || error instanceof Error ? error.message : fallback
 }
 
-function escapeHtml(value: unknown) {
-  return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] || char)
-}
-
-function printReceipt(family: FamilyDetail, payment: ContributionPayment) {
-  const popup = window.open('', '_blank', 'width=720,height=780')
-  if (!popup) return alert('রসিদ খুলতে ব্রাউজারের পপ-আপ অনুমতি দিন।')
-  const allocations = payment.allocations.map((item) => `<tr><td>${escapeHtml(item.periodKey)}</td><td style="text-align:right">${escapeHtml(formatTk(item.amount))}</td></tr>`).join('')
-  popup.document.write(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>রসিদ ${escapeHtml(payment.id)}</title><style>body{font-family:system-ui,sans-serif;color:#26271f;margin:40px}h1{color:#0f5c4a;margin-bottom:4px}.meta{color:#666;font-size:13px}table{width:100%;border-collapse:collapse;margin:25px 0}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}.total{font-size:20px;font-weight:800;text-align:right}.footer{margin-top:60px;border-top:1px solid #aaa;padding-top:10px}@media print{button{display:none}}</style></head><body><h1>সোনারগাঁও সরকারবাড়ী জামে মসজিদ</h1><div class="meta">পারিবারিক চাঁদার রসিদ · #${escapeHtml(payment.id)}</div><p><strong>পরিবার:</strong> ${escapeHtml(family.name)} (${escapeHtml(family.code)})<br><strong>তারিখ:</strong> ${escapeHtml(formatSafeDate(payment.date))}<br><strong>পদ্ধতি:</strong> ${escapeHtml(methodLabel(payment.method))}${payment.reference ? `<br><strong>রেফারেন্স:</strong> ${escapeHtml(payment.reference)}` : ''}</p><table><thead><tr><th>সময়কাল</th><th style="text-align:right">পরিমাণ</th></tr></thead><tbody>${allocations}</tbody></table><div class="total">মোট: ${escapeHtml(formatTk(payment.amount))}</div>${payment.note ? `<p><strong>নোট:</strong> ${escapeHtml(payment.note)}</p>` : ''}<div class="footer">আদায়কারীর স্বাক্ষর</div><button onclick="window.print()">প্রিন্ট করুন</button></body></html>`)
-  popup.document.close()
-  popup.focus()
-}
-
-const formGrid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 11 }
 const listRow: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 9, padding: '10px 2px', borderBottom: '1px solid rgba(15,92,74,.08)', flexWrap: 'wrap', fontSize: 12.5 }
 const miniLabel: React.CSSProperties = { color: C.muted, fontSize: 10.5, fontWeight: 700, marginBottom: 2 }
 const familyRow: React.CSSProperties = { width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', border: 0, borderBottom: '1px solid rgba(15,92,74,.08)', background: 'transparent', cursor: 'pointer', fontFamily: F.ui, flexWrap: 'wrap' }

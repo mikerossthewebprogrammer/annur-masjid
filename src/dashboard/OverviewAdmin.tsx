@@ -74,15 +74,15 @@ export function OverviewAdmin({ onOpenTransactions, onOpenFamilies }: { onOpenTr
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'space-between', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
+      <div className="admin-page-head" style={{ marginBottom: 16 }}>
         <div>
           <h1 style={{ margin: 0, color: C.green, fontFamily: F.ui, fontSize: 21 }}>হিসাবের সারসংক্ষেপ</h1>
           <div style={{ marginTop: 3, color: C.muted, fontSize: 12 }}>মাসভিত্তিক নগদ আয়-ব্যয় এবং আলাদা পারিবারিক চাঁদার হিসাব</div>
         </div>
-        <div style={{ display: 'flex', gap: 9, alignItems: 'end', flexWrap: 'wrap' }}>
+        <div className="admin-action-group">
           <label style={{ color: C.muted, fontSize: 11, fontWeight: 700 }}>
             মাস
-            <input aria-label="সারসংক্ষেপের মাস" type="month" value={month} onChange={(event) => setMonth(event.target.value)} style={{ ...inputStyle, display: 'block', marginTop: 4, width: 170 }} />
+            <input aria-label="সারসংক্ষেপের মাস" type="month" value={month} onChange={(event) => setMonth(event.target.value)} style={{ ...inputStyle, display: 'block', marginTop: 4, width: '100%', maxWidth: 170 }} />
           </label>
           {onOpenTransactions && <button type="button" onClick={onOpenTransactions} style={primaryBtn}>+ আয়/ব্যয়</button>}
           {onOpenFamilies && <button type="button" onClick={onOpenFamilies} style={primaryBtn}>পরিবারের পেমেন্ট</button>}
@@ -99,7 +99,7 @@ export function OverviewAdmin({ onOpenTransactions, onOpenFamilies }: { onOpenTr
         <div aria-live="polite" style={{ padding: 38, textAlign: 'center', color: C.muted }}>তথ্য লোড হচ্ছে…</div>
       ) : data ? (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(165px,1fr))', gap: 11, margin: error ? '14px 0 20px' : '0 0 20px' }}>
+          <div className="admin-kpi-grid" style={{ margin: error ? '14px 0 20px' : '0 0 20px' }}>
             <Kpi label="বর্তমান ব্যালেন্স" value={`${data.currentBalance < 0 ? '− ' : ''}${formatTk(data.currentBalance)}`} tone={data.currentBalance >= 0 ? C.green : C.danger} />
             <Kpi label={`${formatMonthBn(month)} মোট নগদ আয়`} value={formatTk(data.monthIncome)} tone={C.green} />
             <Kpi label={`${formatMonthBn(month)} ব্যয়`} value={formatTk(data.monthExpense)} tone={C.danger} />
@@ -116,10 +116,10 @@ export function OverviewAdmin({ onOpenTransactions, onOpenFamilies }: { onOpenTr
           {user?.role === 'admin' && (
             <section style={{ ...card, padding: 14, marginBottom: 16 }}>
               <SectionHeading title="আর্থিক সেটিংস" />
-              <div style={{ display: 'flex', alignItems: 'end', gap: 9, flexWrap: 'wrap' }}>
+              <div className="admin-action-group">
                 <label style={{ color: C.muted, fontSize: 11, fontWeight: 700 }}>
                   বকেয়া ঋণ (৳)
-                  <input aria-label="বকেয়া ঋণ" type="number" min={0} value={loanDraft} onChange={(event) => setLoanDraft(event.target.value)} style={{ ...inputStyle, display: 'block', marginTop: 4, width: 180 }} />
+                  <input aria-label="বকেয়া ঋণ" type="number" min={0} value={loanDraft} onChange={(event) => setLoanDraft(event.target.value)} style={{ ...inputStyle, display: 'block', marginTop: 4, width: '100%', maxWidth: 180 }} />
                 </label>
                 <button type="button" onClick={saveLoanDue} disabled={savingSettings} style={primaryBtn}>
                   {savingSettings ? 'সংরক্ষণ হচ্ছে…' : 'সংরক্ষণ'}
@@ -179,4 +179,6 @@ const rowStyle: React.CSSProperties = {
   gap: 10,
   padding: '10px 2px',
   borderBottom: '1px solid rgba(15,92,74,.08)',
+  // The amount must not be squeezed to a wrap by a long description.
+  flexWrap: 'wrap',
 }

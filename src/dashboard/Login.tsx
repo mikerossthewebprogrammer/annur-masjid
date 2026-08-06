@@ -30,7 +30,7 @@ export function Login() {
   }
 
   if (preAuth) return (
-    <div style={pageStyle}>
+    <div className="admin-root admin-login-page" style={pageStyle}>
       <div style={cardStyle}>
         {preAuth.authState === 'enrollment_required'
           ? <MfaEnrollment onComplete={() => nav('/dashboard')} />
@@ -40,7 +40,7 @@ export function Login() {
   )
 
   return (
-    <div style={pageStyle}>
+    <div className="admin-root admin-login-page" style={pageStyle}>
       <form
         onSubmit={onSubmit}
         style={cardStyle}
@@ -103,7 +103,7 @@ const labelSty: React.CSSProperties = {
 }
 
 const pageStyle: React.CSSProperties = {
-  minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
+  display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
   background: C.greenDeep,
   backgroundImage: 'radial-gradient(120% 60% at 50% 0%,#0f5c4a,#0a4034),linear-gradient(45deg,rgba(201,162,39,.08) 25%,transparent 25%,transparent 75%,rgba(201,162,39,.08) 75%)',
   backgroundSize: 'auto,24px 24px',

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { C, F } from '../theme'
 import { T } from '../i18n'
@@ -30,43 +30,72 @@ export function Dashboard() {
     { key: 'audit', label: T.tabAudit, adminOnly: true },
   ]
   const tabs = allTabs.filter((t) => !t.adminOnly || user?.role === 'admin')
+  const tabsRef = useRef<HTMLDivElement>(null)
+
+  // The strip scrolls horizontally on a phone. Keep the selected tab in view,
+  // and only mark it as overflowing when it genuinely is — a permanent edge
+  // fade would imply tabs that aren't there for an editor's shorter list.
+  useEffect(() => {
+    const strip = tabsRef.current
+    if (!strip) return
+    // Measuring is cheap and belongs on resize; the scroll animation does not —
+    // as a resize handler it restarted on every tick of a window drag.
+    const measure = () => strip.toggleAttribute('data-overflowing', strip.scrollWidth > strip.clientWidth + 1)
+    measure()
+    const active = strip.querySelector<HTMLElement>('[data-active="true"]')
+    if (active) {
+      // Scroll the strip itself rather than calling scrollIntoView, which would
+      // also move the page and fight the sticky bar.
+      strip.scrollTo({ left: Math.max(0, active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2), behavior: 'smooth' })
+    }
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [tab, tabs.length])
 
   return (
-    <div style={{ minHeight: '100vh', background: C.cream }}>
-      {/* Top bar */}
+    <div className="admin-root" style={{ minHeight: '100vh', background: C.cream }}>
+      {/* Top bar. The tab strip lives outside the header so it can pin on its
+          own — a sticky header carrying both rows would eat a third of a
+          phone screen. */}
       <header
+        className="dashboard-header"
         style={{
           background: C.greenDeep,
           backgroundImage: 'linear-gradient(180deg,#0f5c4a,#0a4034)',
-          borderBottom: `2px solid ${C.gold}`,
           color: C.cream,
         }}
       >
-        <div style={{ maxWidth: 1100, margin: '0 auto', padding: '12px 18px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="dashboard-header__inner">
+          <div className="dashboard-header__identity">
             <div style={{ fontFamily: F.ui, fontWeight: 800, fontSize: 16, color: C.goldSoft }}>{T.dashboard}</div>
             <div style={{ fontSize: 11.5, color: 'rgba(246,240,226,.75)' }}>
               {user?.username} · {user?.role === 'admin' ? T.roleAdmin : T.roleEditor}
             </div>
           </div>
-          <Link to="/" style={{ fontSize: 12.5, color: 'rgba(246,240,226,.85)' }}>
-            {T.backToSite}
-          </Link>
-          <button onClick={() => setShowPw(true)} style={ghostBtn}>
-            {T.changePassword}
-          </button>
-          <button onClick={logout} style={{ ...ghostBtn, borderColor: 'rgba(232,207,130,.5)' }}>
-            {T.logout}
-          </button>
+          <div className="dashboard-header__actions">
+            <Link to="/" style={{ fontSize: 12.5, color: 'rgba(246,240,226,.85)' }}>
+              {T.backToSite}
+            </Link>
+            <button onClick={() => setShowPw(true)} style={ghostBtn}>
+              {T.changePassword}
+            </button>
+            <button onClick={logout} style={{ ...ghostBtn, borderColor: 'rgba(232,207,130,.5)' }}>
+              {T.logout}
+            </button>
+          </div>
         </div>
+      </header>
 
-        {/* Tabs */}
-        <div className="dashboard-tabs" style={{ maxWidth: 1100, margin: '0 auto', padding: '0 18px', display: 'flex', gap: 4 }}>
+      {/* Tabs — sticky below 860px so navigation survives a long list */}
+      <div className="dashboard-tabbar">
+        <div ref={tabsRef} className="dashboard-tabs" style={{ maxWidth: 1100, margin: '0 auto', display: 'flex', gap: 4 }}>
           {tabs.map((t) => {
             const active = t.key === tab
             return (
               <button
                 key={t.key}
+                data-active={active}
+                aria-current={active ? 'page' : undefined}
                 onClick={() => setTab(t.key)}
                 style={{
                   background: 'none',
@@ -85,9 +114,9 @@ export function Dashboard() {
             )
           })}
         </div>
-      </header>
+      </div>
 
-      <main style={{ maxWidth: 1100, margin: '0 auto', padding: '22px 18px 60px' }}>
+      <main className="dashboard-main">
         {tab === 'overview' && (
           <OverviewAdmin
             onOpenTransactions={() => setTab('transactions')}
